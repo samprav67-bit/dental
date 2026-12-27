@@ -232,10 +232,16 @@ h1,h2{letter-spacing:-.064em;word-spacing:.07em}
 .brushToggle:disabled{opacity:.6;cursor:wait}
 .wash.held{cursor:grabbing}
 .paste{position:absolute;width:12%;height:11%;background:linear-gradient(180deg,#fff 5%,#a4efed 47%,#fff 64%,#c5eeff 90%);border-radius:58% 51% 42% 48%;box-shadow:0 0 10px #fff9;filter:blur(1px);pointer-events:none}
-#implant{background:radial-gradient(ellipse at 70% 49%,#55489152,transparent 46%)}
+/* Fade only the moving background light before its panel ends. */
+:is(#braces,#implant,#care)::before{
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+ -webkit-mask-image:linear-gradient(to right,#000 76%,transparent 99%);
+ mask-image:linear-gradient(to right,#000 76%,transparent 99%);
+}
+#implant::before{background:radial-gradient(ellipse at 70% 49%,#55489152,transparent 46%)}
 #compare{background:radial-gradient(ellipse at 50% 50%,#55489138,transparent 68%)}
-#care{background:radial-gradient(at 72% 54%,#ffffff95,transparent 58%)}
-#braces{background:radial-gradient(at 73% 50%,#ffffff70,transparent 45%)}
+#care::before{background:radial-gradient(at 72% 54%,#ffffff95,transparent 58%)}
+#braces::before{background:radial-gradient(at 73% 50%,#ffffff70,transparent 45%)}
 #brush{filter:drop-shadow(2px 6px 4px #2114641a)}
 @media(max-width:410px){.copy p{font-size:max(14px,3.92vw)}}
 
