@@ -5,7 +5,7 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v));
 const mix=(a,b,t)=>a+(b-a)*t;
 function fade(v){v=clamp(v);return v*v*(3-2*v)}
-const stops=[0,1.14,2.3,3.46,5.54,7.95], ends=[.17,1.42,2.58,4.68,7.04,7.95];
+const stops=[0,1.14,2.3,3.46,5.54,7.03], ends=[.17,1.42,2.58,4.68,6.12,7.03];
 const skies=[[238,237,249],[21,19,32],[228,223,254],[23,21,37],[222,245,251],[229,222,255]];
 let W,H,pixel,dist,current=-1,s=0,auto=null,frameTime=0,tx=0,ty=0,mx=0,my=0,cx=0,cy=0;
 const mobile=matchMedia('(max-aspect-ratio: 9/10), (max-width: 720px) and (orientation:portrait)');
@@ -41,12 +41,12 @@ addEventListener('keydown',e=>{
   const up=['PageUp','ArrowUp','ArrowLeft'].includes(e.key);
   if(e.key==='Home'||e.key==='End')return jump(e.key==='Home'?0:5);
   if(!up && current===3 && s<4.25)return move(4.58);
-  if(!up && current===4 && s<6.57)return move(6.96,2700);
   jump(clamp(current+(up?-1:1),0,5));
  }
 });
 function updateNav(n){
  if(current===n)return;
+ if(current===4||n===4)resetCare();
  current=n;
  document.body.classList.toggle('night',n===1||n===3);
  $('.counter b').textContent='0'+(n+1);
@@ -192,55 +192,45 @@ function implantFrame(t){
  screw.style.transform='translate(-50%,'+(-50-k*10+my*3+Math.sin(t)*.9)+'%) rotate('+(-12+mx*5+k*16)+'deg)';
  buttonText('.assemble',k>.5?'Разобрать ':'Собрать ');
 }
-// Brush demonstration. The same aligned enamel is visible under the entire wipe.
-const teeth=$('.plaque'),clean=$('.washed'),dirt=$('#dirt'),brush=$('#brush'),foam=$('.foam'),flash=$('.flash');
+// Vertical scrolling only navigates scenes. Strokes remove plaque from the areas touched.
+const teeth=$('.plaque'),dirt=$('#dirt'),brush=$('#brush'),foam=$('.foam'),flash=$('.flash');
+const wash=$('.wash'),layer=dirt.getContext('2d'),original=document.createElement('canvas');
+const careLabel=$('#careLabel'),careDefault=careLabel.textContent;
+const views=all('#brush img'),paste=$('.paste'),soundButton=$('#sound');
+const audio=new Audio('assets/brush.mp3');
+audio.loop=true;audio.preload='auto';audio.volume=.55;
 let seed=8191;
 function random(){seed=seed*16807%2147483647;return seed/2147483647}
-function dirtLayer(){
- dirt.width=1320;dirt.height=600;
- const c=dirt.getContext('2d');
+function preparePlaque(){
+ original.width=dirt.width=1320;original.height=dirt.height=600;
+ const c=original.getContext('2d');
  c.drawImage(teeth,0,0,1320,600);
  c.globalCompositeOperation='source-atop';
  for(let i=0;i<270;i++){
   const x=40+random()*1240,y=(i%2?198:389)+random()*89-39,r=10+random()*43;
-  let g=c.createRadialGradient(x,y,0,x,y,r);
-  g.addColorStop(0,i%3?'rgba(146,76,15,.32)':'rgba(188,124,34,.38)');g.addColorStop(1,'rgba(147,64,12,0)');
+  const g=c.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,i%3?'rgba(146,76,15,.37)':'rgba(188,124,34,.44)');g.addColorStop(1,'rgba(147,64,12,0)');
   c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);
  }
+ // Soften the edges at the gums without relying on browser-specific CSS masks.
+ const gumFade=c.createLinearGradient(0,0,0,600);
+ for(const [pos,value] of [[.14,'transparent'],[.33,'black'],[.65,'black'],[.85,'transparent']])gumFade.addColorStop(pos,value);
+ c.globalCompositeOperation='destination-in';c.fillStyle=gumFade;c.fillRect(0,0,1320,600);
+ layer.drawImage(original,0,0);
+ teeth.classList.add('ready');$('.brushToggle').disabled=false;
 }
-if(teeth.naturalWidth)dirtLayer();else teeth.addEventListener('load',dirtLayer);
-for(let i=0;i<135;i++){
- const bubble=document.createElement('i'),x=random();
- bubble.style.left=x*94+'%';bubble.style.top=(25+random()*40)+'%';
- foam.append(bubble);bubble.x=x;bubble.v=.48+random()*1.12;
+if(teeth.naturalWidth)preparePlaque();else teeth.addEventListener('load',preparePlaque,{once:true});
+for(let i=0;i<85;i++){
+ const b=document.createElement('i'),x=random();
+ b.style.left=x*94+'%';b.style.top=(25+random()*40)+'%';
+ b.x=x;b.v=.48+random()*1.12;foam.append(b);
 }
-for(let i=0;i<11;i++){
+for(let i=0;i<10;i++){
  const star=document.createElementNS('http://www.w3.org/2000/svg','svg');
  star.innerHTML='<use href="#gleam"/>';star.style.left=(2+random()*82)+'%';star.style.top=(12+random()*50)+'%';flash.append(star)
 }
-const careLabel=$('#careLabel'),careDefault=careLabel.textContent;
-// The contact point is the centre of the bent bristle tips in the three Blender poses.
-const views=all('#brush img');
-const audio=new Audio('assets/brush.mp3');
-audio.loop=true;audio.preload='auto';audio.volume=.55;
-const soundButton=$('#sound');
-let soundOn=true,blocked=false,lastMotion=-1000;
-let audible=false,lastBrush=0,dragging=false;
-const wash=$('.wash');
-function guideBrush(e){
- const box=wash.getBoundingClientRect();
- const u=clamp(((e.clientX-box.left)/box.width-.06)/.86);
- if(current===4)scrollTo(0,(5.62+1.24*(u>.97?1:.035+u*.84))*dist);
-}
-wash.addEventListener('pointerdown',e=>{
- if(e.button!==0)return;
- dragging=true;wash.setPointerCapture(e.pointerId);wash.classList.add('held');
- if(blocked&&soundOn){blocked=false;soundUI()}
- if(soundOn){lastMotion=performance.now();playSound()}
- guideBrush(e);
-});
-wash.addEventListener('pointermove',e=>{if(dragging)guideBrush(e)});
-wash.addEventListener('lostpointercapture',()=>{dragging=false;wash.classList.remove('held')});
+const bubbles=[...foam.children],stars=[...flash.children];
+let soundOn=true,blocked=false,audible=false;
 function soundUI(){
  const label=soundOn&&!blocked?'Выключить звук щётки':'Включить звук щётки';
  soundButton.setAttribute('aria-pressed',soundOn&&!blocked);
@@ -253,72 +243,120 @@ function stopSound(){
 }
 function playSound(){
  if(audible||blocked||!soundOn||document.hidden)return;
- audible=true;
+ audible=true;audio.volume=.58;
  audio.play().catch(e=>{
   audible=false;
   if(e.name==='NotAllowedError'){blocked=true;soundUI()}
  });
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSound()});
 soundButton.onclick=()=>{
  soundOn=blocked||!soundOn;blocked=false;soundUI();
- if(!soundOn){stopSound();return}
- if(s<5.71||s>6.69){
-  if(s>6.69)scrollTo(0,5.55*dist);
-  move(6.96,4600);
- }
- lastMotion=performance.now();
- playSound();
+ if(!soundOn)stopSound();else if(demoStarted!==null||stroke?.active)playSound();
 };
-function reverseDemo(){
- if(s>6.72){move(5.54,900);return}
- if(soundOn){blocked=false;soundUI();audio.volume=0;playSound()}
- move(6.98,Math.max(1900,(6.98-s)*3250));
+// One bucket per percent of the tooth row. Backtracking never restores plaque.
+const cleared=new Uint8Array(100);
+let covered=0,stroke=null,demoStarted=null,brushPos=0,lastMotion=-1000,doneAt=null;
+function resetCare(){
+ stroke=null;demoStarted=null;brushPos=0;lastMotion=-1000;doneAt=null;
+ wash.classList.remove('held');stopSound();covered=0;cleared.fill(0);
+ layer.clearRect(0,0,dirt.width,dirt.height);
+ if(teeth.classList.contains('ready'))layer.drawImage(original,0,0);
+ careLabel.textContent=careDefault;buttonText('.brushToggle','Почистить зубы ');
+ careFrame(0);
 }
-$('.brushToggle').onclick=reverseDemo;
-let shown=false;
-function careFrame(t){
- const r=clamp((s-5.62)/1.24),now=performance.now();
- const moving= Math.abs(r-lastBrush)>.00025;
- if(moving && r>.006&&r<.928 && (!auto||(auto.to/dist<7.09 && auto.from/dist>=5.33)))lastMotion=now;
- const friction=r<.93 && now-lastMotion<120;
- if(friction)playSound();
- else if(audible){
-  audio.volume*=.72;
-  if(audio.volume<.016 && !(auto && auto.to/dist>6.85 && auto.to/dist<7.05 && r<.02))stopSound()
+function sweep(from,to,now){
+ if(doneAt!==null)return;
+ const lo=clamp(Math.min(from,to)-.075),hi=clamp(Math.max(from,to)+.075);
+ const left=lo===0?0:(.055+lo*.89)*dirt.width;
+ const right=hi===1?dirt.width:(.055+hi*.89)*dirt.width;
+ layer.clearRect(left,0,right-left,dirt.height);
+ // Feather the boundary of each stroke on the stained layer only.
+ const edge=24,gradient=layer.createLinearGradient(left-edge,0,right+edge,0);
+ const border=edge/(right-left+2*edge);
+ gradient.addColorStop(0,'transparent');gradient.addColorStop(border,'black');
+ gradient.addColorStop(1-border,'black');gradient.addColorStop(1,'transparent');
+ layer.save();layer.globalCompositeOperation='destination-out';layer.fillStyle=gradient;
+ layer.fillRect(left-edge,0,right-left+2*edge,dirt.height);layer.restore();
+ for(let i=Math.floor(lo*100);i<Math.ceil(hi*100);i++){
+  if(!cleared[i]){cleared[i]=1;covered++}
  }
- if(friction)audio.volume+=.32*(.64-audio.volume);
- lastBrush=r;
- const x=clamp((r-.035)/.84);
- const wave=r*Math.PI*30;
- // Short alternating strokes sweep the rows and roll the brush along its axis.
- const f=clamp(x+.049*Math.sin(wave),0,1);
- const press=fade(r/.075)*(1-fade((r-.86)/.118));
- const y=47+10*Math.cos(wave*.53)+4*Math.sin(wave);
- const wipe=clamp((r-.102)/.805);
- const rise=fade((r-.88)/.119);
- $('.paste').style.transform='translate(-50%,-50%) rotate('+(-50+16*Math.cos(wave*.52)+f*12)+'deg)';
- $('.paste').style.left=(6+86*f+rise*12)+'%'; $('.paste').style.top=(y+rise*14)+'%';$('.paste').style.opacity=(1-rise)*(1-.85*fade(r*2.7));
- clean.style.setProperty('--wipe',(-7+114*wipe)+'%');
- brush.style.left=(-6.2+f*86+rise*12)+'%';
- brush.style.top=(y-35+rise*14)+'%';
- brush.style.opacity=1-rise;
- brush.style.transform='rotate('+(-8+16*Math.cos(wave*.52)+f*12)+'deg)';
- const roll=press*(1+.97*Math.sin(.63*wave+.8));
+ brushPos=to;lastMotion=now;
+ if(covered===100){
+  layer.clearRect(0,0,dirt.width,dirt.height);
+  doneAt=now;demoStarted=null;stopSound();
+  careLabel.textContent='Готово! Эмаль блестит. Нажмите «Сначала», чтобы повторить чистку.';
+  buttonText('.brushToggle','Сначала ');
+ }else {if(audible)audio.volume=.58;playSound()}
+}
+const brushX=(x,box)=>clamp(((x-box.left)/box.width-.055)/.89);
+wash.addEventListener('pointerdown',e=>{
+ if(!teeth.classList.contains('ready')||current!==4||e.button!==0||!e.isPrimary||doneAt!==null)return;
+ // A tap or the beginning of a vertical swipe must not clean a tooth.
+ stroke={id:e.pointerId,x:e.clientX,y:e.clientY,box:wash.getBoundingClientRect(),active:false};
+ wash.setPointerCapture(e.pointerId);
+});
+wash.addEventListener('pointermove',e=>{
+ if(!stroke||stroke.id!==e.pointerId||doneAt!==null)return;
+ if(!stroke.active){
+  const dx=Math.abs(e.clientX-stroke.x),dy=Math.abs(e.clientY-stroke.y);
+  if(dy>6&&dy>dx){stroke=null;return}
+  if(dx<5||dx<=dy)return;
+  stroke.active=true;demoStarted=null;
+  brushPos=brushX(stroke.x,stroke.box);wash.classList.add('held');
+  if(blocked&&soundOn){blocked=false;soundUI()}
+ }
+ const x=brushX(e.clientX,stroke.box);
+ if(x!==brushPos)sweep(brushPos,x,performance.now());
+});
+function releaseBrush(e){
+ if(stroke?.id!==e.pointerId)return;
+ stroke=null;wash.classList.remove('held');
+}
+for(const event of ['pointerup','pointercancel','lostpointercapture'])wash.addEventListener(event,releaseBrush);
+$('.brushToggle').onclick=()=>{
+ if(doneAt!==null){resetCare();return}
+ if(demoStarted!==null)return;
+ demoStarted=performance.now();lastMotion=demoStarted;brushPos=0;
+ if(soundOn){blocked=false;soundUI();playSound()}
+};
+function careFrame(t){
+ const now=performance.now();
+ if(demoStarted!==null){
+  const r=clamp((now-demoStarted)/(reduced?1800:4450));
+  const pos=clamp(r+(reduced?0:.032*Math.sin(r*Math.PI*30)));
+  sweep(brushPos,pos,now);
+ }
+ const age=now-lastMotion,finished=doneAt!==null;
+ const press=finished?0:1-fade((age-75)/190);
+ if(audible&&age>100){
+  audio.volume*=.6;if(audio.volume<.02)stopSound();
+ }
+ const rise=finished?(reduced?1:fade((now-doneAt)/365)):0;
+ const phase=reduced?0:t*20;
+ const y=48+press*(10*Math.cos(phase*.53)+4*Math.sin(phase));
+ const tilt=-8+press*16*Math.cos(phase*.52)+brushPos*12;
+ // Centre of the bent bristle tips in all three Blender renders.
+ const contact=5.5+89*brushPos;
+ paste.style.transform='translate(-50%,-50%) rotate('+(tilt-42)+'deg)';
+ paste.style.left=contact+'%';paste.style.top=y+'%';paste.style.opacity=(1-rise)*(1-.85*fade(covered/35));
+ brush.style.left=(contact-12.2+rise*12)+'%';brush.style.top=(y-35+rise*14)+'%';
+ brush.style.opacity=1-rise;brush.style.transform='rotate('+tilt+'deg)';
+ const roll=press*(1+.97*Math.sin(.63*phase+.8));
  views[1].style.opacity=clamp(roll);views[2].style.opacity=clamp(roll-1);
- [...foam.children].forEach((b,i)=>{
-  let age=r*1.23-b.x+.042,k=fade(age*13)*(1-fade((age-.08)/.21))*b.v;
-  b.style.transform='translateY('+(-age*140+Math.cos(i+t*4)*9)+'%) scale('+k+')';
+ bubbles.forEach((b,i)=>{
+  const k=press*(1-fade(Math.abs(b.x-brushPos)/.17))*b.v;
+  b.style.transform='translateY('+Math.cos(i+t*4)*12+'%) scale('+k+')';
   b.style.opacity=clamp(k*3);
  });
- [...flash.children].forEach((b,i)=>{
-  const m=fade((r-.79)/.21)*(.62+.57*Math.sin(t*3+i*8.25));b.style.transform='rotate('+t*23+'deg) scale('+m+')'
+ stars.forEach((b,i)=>{
+  const m=rise*(.62+.57*Math.sin(t*3+i*8.25));b.style.transform='rotate('+t*23+'deg) scale('+m+')'
  });
- if(shown!==(r>.92)){
-  shown=r>.92;careLabel.textContent=shown?'Готово! Посмотрите, как блестит эмаль. Прокрутите вверх или повторите чистку.':careDefault;
-  buttonText('.brushToggle',shown?'Сначала ':'Почистить зубы ');
- }
 }
+document.addEventListener('visibilitychange',()=>{if(document.hidden){demoStarted=null;stopSound()}});
+addEventListener('pageshow',e=>{if(e.persisted)resetCare()});
+resetCare();
+
+
 const today=new Date();
 function localDay(d){return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
 $('#day').min=localDay(today);today.setDate(today.getDate()+1);$('#day').value=localDay(today);
@@ -356,7 +394,7 @@ function position(){
  links.style.visibility=word.style.visibility=s>=stops[1]?'hidden':'visible';
  word.style.opacity=1-fade(s/.77);
  main.style.backgroundColor='rgb('+color.join(',')+')';
- count.style.setProperty('--pct',(16.66+s/7.95*83.34)+'%');
+ count.style.setProperty('--pct',(16.66+s/stops[5]*83.34)+'%');
 }
 function frame(time){
  const dt=clamp((time-frameTime)*.001,.001,.1);
@@ -366,11 +404,8 @@ function frame(time){
   scrollTo(0,mix(auto.from,auto.to,fade(z)));
   if(z===1)auto=null;
  }
- const aim=clamp(scrollY/dist,0,7.95);
- if(aim>=5.53&&aim<=7.07 && s>=5.35 && s<=7.12 && !auto && !dragging && !reduced){
-  const gap=aim-s;
-  s+=Math.abs(gap)<.001?gap:clamp(gap*(1-Math.exp(-dt*14)),-dt*.80,dt*.80);
- }else if(!reduced && !auto&&!dragging && Math.abs(aim-s)<.54 && Math.abs(aim-s)>.002){
+ const aim=clamp(scrollY/dist,0,stops[5]);
+ if(!reduced && !auto && Math.abs(aim-s)<.54 && Math.abs(aim-s)>.002){
   s=mix(s,aim,1-Math.exp(-dt*13));
  }else s=aim;
  if(lastS!==s){position();lastS=s}
@@ -381,7 +416,7 @@ function frame(time){
  if(s<stops[1])startFrame(t);
  if(s>ends[1]&&s<stops[3])arch.style.transform='translate(-50%,-50%) translate('+mx*2+'%,'+(my*4+Math.sin(t)*1.1)+'%) rotate('+(my*3-2)+'deg)';
  if(s>ends[2]&&s<stops[4])implantFrame(t);
- if(s>ends[3]&&s<stops[5])careFrame(t);else if(audible)stopSound();
+ if(current===4)careFrame(t);
  requestAnimationFrame(frame)
 }
 let idleTimer=0,scrollDir=1,oldScroll=scrollY,startTouch=false;
