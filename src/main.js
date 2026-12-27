@@ -1,6 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAll(s));
-const scenes=all('.scene'), main=$('main'), bar=$('.progress'), links=$('#links'), ctx=links.getContext('2d');
+const scenes=all('.scene'), main=$('main'), bar=$('.progress'), links=$('#links');
+const chain=createDentalChain(links,dentalLink);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v));
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -9,13 +10,33 @@ const stops=[0,1.14,2.3,3.46,5.54,7.03], ends=[.17,1.42,2.58,4.68,6.12,7.03];
 const skies=[[238,237,249],[21,19,32],[228,223,254],[23,21,37],[222,245,251],[229,222,255]];
 let W,H,pixel,dist,current=-1,s=0,auto=null,frameTime=0,tx=0,ty=0,mx=0,my=0,cx=0,cy=0;
 const mobile=matchMedia('(max-aspect-ratio: 9/10), (max-width: 720px) and (orientation:portrait)');
+// Rasterise the soft lighting once, so scrolling and rotation only composite it.
+const sky=document.createElement('canvas');
+sky.className='homeGlow';sky.setAttribute('aria-hidden','true');
+sky.width=sky.height=256;
+main.prepend(sky);
+function lightHome(){
+ const ctx=sky.getContext('2d');
+ ctx.clearRect(0,0,256,256);
+ function glow(x,y,rx,ry,color){
+  ctx.save();ctx.translate(x*256,y*256);ctx.scale(rx*256,ry*256);
+  const g=ctx.createRadialGradient(0,0,0,0,0,1);
+  g.addColorStop(0,color);g.addColorStop(1,color.slice(0,7)+'00');
+  ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
+ }
+ glow(.30,.04,.634,.869,'#ffffff99');
+ glow(.54,.44,.328,.341,'#c2b5ff93');
+ if(mobile.matches)glow(.52,.61,.42,.217,'#48307136');
+}
+lightHome();
+mobile.addEventListener('change',lightHome);
 const navButton=$('.menuButton'), menu=$('nav'), further=$('#further');
 function menuOpen(open){navButton.setAttribute('aria-expanded',open);menu.classList.toggle('open',open)}
 navButton.onclick=()=>menuOpen(!menu.classList.contains('open'));
 function size(){
  W=innerWidth;H=innerHeight;dist=Math.max(520,H*.92);pixel=Math.min(2,devicePixelRatio);
  document.body.style.height=(stops[5]*dist+H)+'px';
- links.width=Math.round(W*pixel);links.height=Math.round(H*pixel);
+ chain.resize(W,H,pixel,mobile.matches);
 }
 size();
 function move(target,duration=900){
@@ -80,69 +101,6 @@ assembly.hidden=true;
 $('.prev').onclick=()=>switchObject(-1);
 $('.next').onclick=()=>switchObject(1);
 const fly=all('.flying');
-const atlas=new Image();atlas.src='assets/chain.png';
-function drawChain(t,retreat){
- if(!atlas.naturalWidth)return;
- ctx.setTransform(pixel,0,0,pixel,0,0);
- ctx.clearRect(0,0,W,H);
- const isPhone=mobile.matches;
- const driftX=W*cx*.042,driftY=H*cy*.046;
- const amp=Math.sin(t*.78)*.016;
- // Cubic segments in screen coordinates. Links are placed by arc length.
- const spine=isPhone?
- [[-.12,.76],[.09,.69],[.19,.44],[.43,.52],[.74,.66],[.84,.44],[1.13,.41]]:
- [[-.11,.93],[.08,.84],[.20,.479],[.37,.544+amp],[.58,.639+amp],[.622,.32],[.787,.355],[.89,.4],[.928,.285],[1.21,.153]];
- const loopAround=isPhone ?
- [[-.15,.078],[.14,.116],[.39,.077],[.625,.144],[.86,.218],[.77,.39],[1.19,.329]]:
- [[-.16,.13],[.05,.18],[.16,.084],[.267,.214],[.41,.365],[.49,.21],[.56,.17],[.66,.1],[.73,-.11],[.62,-.37]];
- const front=isPhone?
- [[-.22,.824],[.2,1.02],[.395,.611],[.68,.728],[.92,.83],[1.055,.622],[1.28,.71]]:
- [[.32,1.28],[.18,1.04],[.34,.859],[.539,.724],[.724,.601],[.88,.593],[.96,.745],[1.073,.947],[1.17,.785],[1.32,.575]];
- const paths=[loopAround,spine,front];
- const base=Math.max(26,Math.min(W*.044,H*.08))*(isPhone?1.23:1);
- for(let layer=0;layer<3;layer++){
- const line=paths[layer],factor=[.62,1.04,1.3][layer];
- const step=base*factor*(1-retreat*.35);
- ctx.globalAlpha=[.77,1,.99][layer];
- let last=null,need=0,k=0,parts=[];
- function piece(x,y,angle,r){
-  let a=.45+Math.sin(t*.66+r*8+layer*3.4)*.36+cy*.38;
-  let slot=Math.round(a*32/Math.PI+k%2*16+32)%32;
-  let size=step*(.96+.18*Math.sin(1+r*8+t*.36)+.1*Math.cos(r*4));
-  parts.push([x,y,angle,size,slot]);
-  k++;return size*.566;
- }
- for(let j=0;j<line.length-1;j+=3){
-  for(let l=j?1:0;l<=160;l++){
-   const u=l/160,v=1-u,r=(j+3*u)/(line.length-1);
-   const dim=i=>line[j][i]*v*v*v+3*line[j+1][i]*u*v*v+3*line[j+2][i]*u*u*v+line[j+3][i]*u*u*u;
-   let x=dim(0)*W+driftX*factor*(1+.45*Math.sin(r*10+t))+Math.sin(t*.5+8*r+layer)*W*.011;
-   let y=dim(1)*H+driftY*.65*factor+Math.cos(t*.82-r*12+layer)*H*.018+Math.sin(7*r+t)*cx*H*.026;
-   if(layer===0&&!isPhone){y+=H*.002; y-=driftY*.28; x+=W*.031*Math.min(1,r*3)}
-   y+=retreat*H*[-.32,.05,.38][layer]+retreat*H*(.18-r*.36);
-   if(layer===0&&isPhone)y-=driftY*.27; if(layer===0 && x<W*.24){const lim=H*(isPhone?.105:.151); y=mix(y,lim+(y-lim)*.26,1-fade((x/W-.13)/.11))} if(layer===2)x+=retreat*W*.11;
-   if(last){
-    const dx=x-last[0],dy=y-last[1],len=Math.hypot(dx,dy);
-    if(len>1e-6){
-     while(need<=len){need+=piece(last[0]+dx*need/len,last[1]+dy*need/len,Math.atan2(dy,dx),r)}
-     need-=len;
-    }
-   }
-   last=[x,y];
-  }
- }
- // Each strand passes in front of its neighbour on one half, behind on the other.
- for(let pass=0;pass<2;pass++){
-  for(const [x,y,angle,size,slot] of parts){
-   const half=(slot<16?1:0)^pass,sy=half?79:0;
-   ctx.save();ctx.translate(x,y);ctx.rotate(angle);
-   ctx.drawImage(atlas,slot%8*160,Math.floor(slot/8)*160+sy,160,81,-size/2,(sy/160-.5)*size,size,81/160*size);
-   ctx.restore();
-  }
- }
- }
- ctx.globalAlpha=1;
-}
 function startFrame(t){
  const q=fade((s-.04)/.94);
  prop.style.transform='translate3d(0,'+(-q*5)+'%,0) scale('+(1-q*.7)+')';
@@ -153,7 +111,7 @@ function startFrame(t){
   el.style.transform='translate(-50%,-50%) translate3d('+dx+'px,'+dy+'px,0) rotate('+rz+'deg) scale('+(el.style.getPropertyValue('--sz')||1)+')';
  }
  links.style.opacity=1-fade((s-.48)/.64);
- drawChain(t,q);
+ chain.draw(t,q,cx,cy);
 }
 const range=$('.slider input');
 range.oninput=()=>{$('.slider').style.setProperty('--split',range.value+'%');range.setAttribute('aria-valuetext',range.value+'% до, '+(100-range.value)+'% после')};
@@ -380,7 +338,7 @@ $('.planner').onsubmit=e=>{
  status.textContent='Откройте файл .ics, чтобы добавить напоминание. Запись в клинику не отправлена.'
 };
 const arch=$('.arch'), count=$('.counter');
-let lastS=-1;
+let lastS=-1,heroTime=0;
 function position(){
  let n=0;
  while(n<5&&s>=(ends[n]+stops[n+1])/2)n++;
@@ -422,7 +380,10 @@ function frame(time){
  const k=1-Math.exp(-dt*5.4);
  mx=mix(mx,reduced?0:tx,k);my=mix(my,reduced?0:ty,k);
  cx=mix(cx,mx,k*.65);cy=mix(cy,my,k*.65);
- if(s<stops[1])startFrame(t);
+ if(s<stops[1]){
+  if(!reduced)heroTime+=Math.min(dt,.05);
+  startFrame(heroTime);
+ }
  if(s>ends[1]&&s<stops[3])arch.style.transform='translate(-50%,-50%) translate('+mx*2+'%,'+(my*4+Math.sin(t)*1.1)+'%) rotate('+(my*3-2)+'deg)';
  if(s>ends[2]&&s<stops[4])implantFrame(t);
  if(current===4)careFrame(t);

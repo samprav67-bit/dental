@@ -62,7 +62,7 @@ h1 span,h2 span{color:var(--acc)}
 .word{position:absolute;width:91.3vw;left:var(--pad);bottom:12.6%;height:min(15.9vw,26.5vh);color:var(--ink);overflow:visible}
 .props,#links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .props{transform-origin:52% 45%;will-change:transform}
-#links{filter:contrast(1.28) saturate(.78)}
+#links canvas{display:block;width:100%;height:100%}
 .flying{position:absolute;transform:translate(-50%,-50%);will-change:transform}
 .molar{top:41.5%;left:52.2%;width:min(47vw,76vh);filter:drop-shadow(0 2.4vh 2.3vh #48307126);z-index:3}
 .mirror{width:min(24vw,39vh);top:30%;left:32%}
@@ -160,7 +160,7 @@ select,.fields input{background:#f3f2fb;border:none;border-radius:.8em;padding:.
  h1{font-size:min(9.4vw,5.3svh);margin-bottom:.58em}.eyebrow{margin-bottom:1.1em;font-size:11px}
  .lead .pill{font-size:12px;min-height:37px}
  .word{height:min(18.3vw,11.8svh);width:88.8vw;bottom:14.1%}
- .molar{left:52%;top:57%;width:min(88vw,46svh)}
+ .molar{filter:none;left:52%;top:57%;width:min(88vw,46svh)}
  .toothImplant{left:52%;top:57%;width:min(50vw,25svh)}
  .mirror{width:min(43vw,22vh);left:81%;top:24%}
  .pick{width:min(35vw,24vh);left:15%;top:59%}
@@ -193,9 +193,9 @@ select,.fields input{background:#f3f2fb;border:none;border-radius:.8em;padding:.
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 h1,h2{letter-spacing:-.064em;word-spacing:.07em}
-#links{pointer-events:none;filter:contrast(1.25) saturate(.8);z-index:2}
+#links{z-index:2}
 #start{z-index:3;background:none}
-main:before{content:'';pointer-events:none;position:absolute;inset:0;background:radial-gradient(ellipse at 54% 44%,#c2b5ff93,transparent 43%),radial-gradient(ellipse at 30% 4%,#fff9,transparent 64%);opacity:var(--home-alpha,1)}
+.homeGlow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:var(--home-alpha,1)}
 .scene:not(#start){z-index:4}
 .word{z-index:1;color:var(--ink)}
 #care .copy{z-index:7}
