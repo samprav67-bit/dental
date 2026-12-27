@@ -6,15 +6,18 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v));
 const mix=(a,b,t)=>a+(b-a)*t;
 function fade(v){v=clamp(v);return v*v*(3-2*v)}
-const stops=[0,1.14,2.3,3.46,5.54,7.03], ends=[.17,1.42,2.58,4.68,6.12,7.03];
-const skies=[[238,237,249],[21,19,32],[228,223,254],[23,21,37],[222,245,251],[229,222,255]];
+// Browser scroll positions, including the two states of the implant on slide 04.
+const stops=[0,1.14,2.3,3.46,5.54,7.03];
+const track=[...stops.slice(0,4),4.58,...stops.slice(4)];
+const section=[0,1,2,3,3,4,5];
+const skies=['#eeedf9','#151320','#e4dffe','#171525','#def5fb','#e5deff'];
 let W,H,pixel,dist,current=-1,s=0,auto=null,frameTime=0,tx=0,ty=0,mx=0,my=0,cx=0,cy=0;
 const mobile=matchMedia('(max-aspect-ratio: 9/10), (max-width: 720px) and (orientation:portrait)');
-// Rasterise the soft lighting once, so scrolling and rotation only composite it.
-const sky=document.createElement('canvas');
-sky.className='homeGlow';sky.setAttribute('aria-hidden','true');
+const sky=document.createElement('canvas'),tint=document.createElement('div');
+sky.className='homeGlow';tint.className='tint';
+sky.setAttribute('aria-hidden','true');tint.setAttribute('aria-hidden','true');
 sky.width=sky.height=256;
-main.prepend(sky);
+main.prepend(tint,sky);
 function lightHome(){
  const ctx=sky.getContext('2d');
  ctx.clearRect(0,0,256,256);
@@ -30,22 +33,33 @@ function lightHome(){
 }
 lightHome();
 mobile.addEventListener('change',lightHome);
+const navigation=all('header,footer');
 const navButton=$('.menuButton'), menu=$('nav'), further=$('#further');
 function menuOpen(open){navButton.setAttribute('aria-expanded',open);menu.classList.toggle('open',open)}
 navButton.onclick=()=>menuOpen(!menu.classList.contains('open'));
+let scrollMark=null,resizeID=0;
+function syncScroll(pos){
+ const y=Math.round(pos*dist);
+ scrollMark=y;
+ window.scrollTo(0,y);
+}
 function size(){
  W=innerWidth;H=innerHeight;dist=Math.max(520,H*.92);pixel=Math.min(2,devicePixelRatio);
- document.body.style.height=(stops[5]*dist+H)+'px';
+ document.body.style.height=(track[6]*dist+H)+'px';
  chain.resize(W,H,pixel,mobile.matches);
 }
 size();
-function move(target,duration=900){
- menuOpen(false);
- auto={start:performance.now(),from:scrollY,to:Math.min(target,stops[5])*dist,ms:reduced?0:duration};
-}
-function jump(id){move(stops[id],800+Math.min(850,Math.abs(scrollY/dist-stops[id])*165))}
-window.addEventListener('resize',()=>{const old=scrollY/dist;size();scrollTo(0,old*dist);auto=null});
-for(const event of ['wheel','touchstart','pointerdown'])addEventListener(event,()=>auto=null,{passive:true});
+window.addEventListener('resize',()=>{
+ // A phone's collapsing address bar must not restart a transition, or reallocate
+ // a full-resolution WebGL buffer on every intermediate height.
+ const chromeOnly=mobile.matches&&innerWidth===W&&Math.abs(innerHeight-H)<H*.24;
+ clearTimeout(resizeID);
+ function resize(){
+  if(W===innerWidth&&H===innerHeight&&pixel===Math.min(2,devicePixelRatio))return;
+  size();syncScroll(auto?auto.to:s);
+ }
+ if(chromeOnly)resizeID=setTimeout(resize,160);else resize();
+});
 addEventListener('pointermove',e=>{tx=e.clientX/W*2-1;ty=e.clientY/H*2-1},{passive:true});
 document.documentElement.addEventListener('pointerleave',()=>{tx=ty=0});
 for(const a of all('[data-jump]'))a.onclick=e=>{e.preventDefault();jump(+a.dataset.jump)};
@@ -56,20 +70,20 @@ scenes.forEach((el,i)=>{
 further.onclick=()=>jump((current+1)%6);
 addEventListener('keydown',e=>{
  if(e.key==='Escape')menuOpen(false);
- if(/INPUT|BUTTON|SELECT|TEXTAREA/.test(e.target.tagName))return;
+ if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||/INPUT|BUTTON|SELECT|TEXTAREA/.test(e.target.tagName))return;
  if(['PageDown','ArrowDown',' ','ArrowRight','PageUp','ArrowUp','ArrowLeft','Home','End'].includes(e.key)){
   e.preventDefault();
-  const up=['PageUp','ArrowUp','ArrowLeft'].includes(e.key);
+  if(!dentalIntro.input())return;
   if(e.key==='Home'||e.key==='End')return jump(e.key==='Home'?0:5);
-  if(!up && current===3 && s<4.25)return move(4.58);
-  jump(clamp(current+(up?-1:1),0,5));
+  if(e.repeat&&auto)return;
+  step(['PageUp','ArrowUp','ArrowLeft'].includes(e.key)||(e.key===' '&&e.shiftKey)?-1:1);
  }
 });
 function updateNav(n){
  if(current===n)return;
  if(current===4||n===4)resetCare();
  current=n;
- document.body.classList.toggle('night',n===1||n===3);
+ for(const el of navigation)el.classList.toggle('night',n===1||n===3);
  $('.counter b').textContent='0'+(n+1);
  further.classList.toggle('top',n===5);
  further.lastElementChild.textContent=n===5?'Наверх':'Листайте вниз';
@@ -101,16 +115,12 @@ assembly.hidden=true;
 $('.prev').onclick=()=>switchObject(-1);
 $('.next').onclick=()=>switchObject(1);
 const fly=all('.flying');
-function startFrame(t){
- const q=fade((s-.04)/.94);
- prop.style.transform='translate3d(0,'+(-q*5)+'%,0) scale('+(1-q*.7)+')';
- word.style.transform='translateY('+q*30+'%) scale('+(1-q*.45)+')';
+function startFrame(t,q=0){
  for(let i=0;i<fly.length;i++){
   const el=fly[i],d=+el.dataset.drift,dx=(mx*W*.034+Math.cos(t*.61+i)*W*.004)*d,dy=(my*H*.04+Math.sin(t*.91+i*2)*H*.01)*d;
   const rz=mx*4*d+Math.cos(t*.61+i*3)*2.4*d+q*15*(i%2?1:-1);
   el.style.transform='translate(-50%,-50%) translate3d('+dx+'px,'+dy+'px,0) rotate('+rz+'deg) scale('+(el.style.getPropertyValue('--sz')||1)+')';
  }
- links.style.opacity=1-fade((s-.48)/.64);
  chain.draw(t,q,cx,cy);
 }
 const range=$('.slider input');
@@ -137,13 +147,13 @@ function selectPart(n){
 }
 pButtons.forEach(b=>b.onclick=()=>{
  const n=+b.dataset.part;selectPart(selected===n?-1:n);
- if(s>3.6)move(3.51,540)
+ if(s>3.6)move(3.46,540)
 });
 function buttonText(sel,text){const x=$(sel).firstChild;if(x.nodeValue!==text)x.nodeValue=text}
-$('.assemble').onclick=()=>{selectPart(-1);move(s>4.04?3.46:4.60,1250)};
+$('.assemble').onclick=()=>{selectPart(-1);move(s>4.04?3.46:4.58,850)};
 function implantFrame(t){
- const k=fade((s-3.64)/.84);
- if(k>0 && selected>=0 && (!auto||auto.to>3.6*dist))selectPart(-1);
+ const k=clamp((s-3.46)/1.12);
+ if(k>0 && selected>=0 && (!auto||auto.to>3.6))selectPart(-1);
  pieces[1].style.transform='translateY('+7.99*k+'%)';
  pieces[1].style.clipPath='inset(0 0 '+(43+8*k)+'% 0)';
  pieces[2].style.transform='translateY('+21.59*k+'%)';
@@ -337,81 +347,248 @@ $('.planner').onsubmit=e=>{
  const a=document.createElement('a');a.download='Dental-'+$('#day').value+'.ics';a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
  status.textContent='Откройте файл .ics, чтобы добавить напоминание. Запись в клинику не отправлена.'
 };
-const arch=$('.arch'), count=$('.counter');
-let lastS=-1,heroTime=0;
-function position(){
- let n=0;
- while(n<5&&s>=(ends[n]+stops[n+1])/2)n++;
- updateNav(n);
- for(let i=0;i<scenes.length;i++){
-  const scene=scenes[i];
-  const enter=i>0?fade((s-ends[i-1])/(stops[i]-ends[i-1])):1;
-  const leave=i<5?fade((s-ends[i])/(stops[i+1]-ends[i])):0;
-  const a=enter*(1-leave);
-  scene.style.visibility=a>.001?'visible':'hidden';
-  scene.style.opacity=fade((a-.16)/.84);
-  if(a>0&&!reduced)scene.style.transform='translate3d(0,'+((1-enter)*52-leave*24)+'%,'+(-leave*700)+'px)';
+// The only properties animated across panels are transforms and opacity. Keep
+// expensive background paint and data loading out of the per-frame path.
+const arch=$('.arch'),count=$('.counter'),meter=document.createElement('span');
+$('.counter i').append(meter);
+const queuedImages=new WeakSet();
+function warm(id){
+ if(!scenes[id])return;
+ for(const im of scenes[id].querySelectorAll('img')){
+  if(queuedImages.has(im)||!im.decode)continue;
+  queuedImages.add(im);
+  im.decode().catch(()=>queuedImages.delete(im));
  }
- let from=n;
- if(s<stops[n])from--;
- from=clamp(from,0,4);
- const x=fade((s-ends[from])/(stops[from+1]-ends[from]));
- const color=skies[from].map((v,i)=>Math.round(mix(v,skies[from+1][i],x)));
- main.style.setProperty('--home-alpha',1-fade(s/.93));
- links.style.visibility=word.style.visibility=s>=stops[1]?'hidden':'visible';
- word.style.opacity=1-fade(s/.77);
- main.style.backgroundColor='rgb('+color.join(',')+')';
- count.style.setProperty('--pct',(16.66+s/stops[5]*83.34)+'%');
 }
+function nearest(u){
+ let i=0;
+ while(i<6&&u>=(track[i]+track[i+1])*.5)i++;
+ return i;
+}
+let left=-1,right=-1,progress=0,targets=[],heroTime=0;
+function present(a,b){
+ if(left===a&&right===b)return;
+ left=a;right=b;
+ const lo=section[a],hi=section[b],same=lo===hi;
+ for(let i=0;i<scenes.length;i++){
+  const active=i===lo||i===hi;
+  scenes[i].style.visibility=active?'visible':'hidden';
+  scenes[i].classList.toggle('onstage',active);
+ }
+ links.style.visibility=word.style.visibility=sky.style.visibility=lo===0?'visible':'hidden';
+ main.style.backgroundColor=skies[lo];
+ tint.style.backgroundColor=skies[hi];
+ tint.style.visibility=same?'hidden':'visible';
+ warm(lo);warm(hi);
+ targets=[];
+ if(same){
+  scenes[lo].style.transform='none';scenes[lo].style.opacity=1;
+ }else{
+  targets.push(
+   [tint,q=>({opacity:q})],
+   [scenes[lo],q=>({opacity:1-fade((q-.08)/.6),transform:'translate3d(0,'+(-18*q)+'%,0) scale('+(1-.24*q)+')'})],
+   [scenes[hi],q=>({opacity:fade((q-.34)/.58),transform:'translate3d(0,'+(1-q)*42+'%,0) scale('+(1-(1-q)*.04)+')'})]
+  );
+ }
+ if(lo===0){
+  targets.push(
+   [sky,q=>({opacity:1-q})],
+   [prop,q=>({transform:'translate3d(0,'+(-q*5)+'%,0) scale('+(1-q*.68)+')'})],
+   [word,q=>({transform:'translate3d(0,'+q*30+'%,0) scale('+(1-q*.45)+')',opacity:1-fade(q/.69)})],
+   [links,q=>({opacity:1-fade((q-.21)/.56)})]
+  );
+ }
+ targets.push([meter,q=>({transform:'scaleX('+((1+mix(lo,hi,q))/6)+')'})]);
+}
+function position(q,paint=true){
+ progress=q;
+ s=mix(track[left],track[right],q);
+ updateNav(section[q<.5?left:right]);
+ if(paint)for(const [el,styles] of targets)Object.assign(el.style,styles(q));
+}
+function rest(index){
+ present(index,index);position(0);
+ warm(section[index]-1);warm(section[index]+1);
+}
+// Let the browser compositor advance a complete slide, including the exit of
+// the foreground objects. Native touch dragging uses the same pose functions.
+function animateLayers(move){
+ if(!Element.prototype.animate)return;
+ const timing={duration:move.ms,fill:'both',easing:move.ease};
+ try{
+  for(const [element,styles] of targets){
+   const frames=[];
+   for(let i=0;i<=16;i++)frames.push(styles(mix(move.from,move.end,i/16)));
+   const anim=element.animate(frames,timing);
+   move.effects.push(anim);
+  }
+ }catch{
+  for(const anim of move.effects)anim.cancel();
+  move.effects.length=0;
+ }
+}
+function releaseMotion(){
+ if(!auto)return;
+ position(progress);
+ for(const effect of auto.effects)effect.cancel();
+ auto=null;
+}
+
+let pending=-1,dragging=false,touching=false,nativeAim=0,origin=0,settleID=0,dir=1,touchUntil=0;
+function travel(index,ms=610,glide=false){
+ clearTimeout(settleID);dragging=false;
+ index=clamp(index,0,6);pending=-1;
+ if(auto?.index===index)return;
+ if(index!==left&&index!==right&&left!==right&&progress>.001&&progress<.999){
+  // There can be one following request. Repeated input never restarts the
+  // current slide or queues every intermediate panel of a menu jump.
+  const via=auto?auto.index:(progress<.5?left:right);
+  if(!auto)travel(via,300,true);
+  if(auto)pending=index;else travel(index);
+  return;
+ }
+ releaseMotion();
+ if(index!==left&&index!==right){
+  const base=progress<.5?left:right;
+  present(Math.min(base,index),Math.max(base,index));
+  position(base===left?0:1);
+ }
+ const end=index===left?0:1,delta=Math.abs(end-progress);
+ syncScroll(track[index]);
+ if(reduced||delta<.002||left===right){
+  rest(index);return;
+ }
+ const duration=Math.max(140,ms*Math.pow(delta,.62));
+ const start=performance.now();
+ auto={index,to:track[index],start,ms:duration,from:progress,end,effects:[],glide,
+  ease:glide?'cubic-bezier(.333333,.50,.666667,1)':'cubic-bezier(.333333,.08,.666667,1)'};
+ animateLayers(auto);
+}
+function move(target,ms=650){
+ menuOpen(false);travel(nearest(target),ms);
+}
+function jump(id){
+ menuOpen(false);travel(id>3?id+1:id);
+}
+function step(direction){
+ const mid=left!==right&&progress>0&&progress<1;
+ if(auto||mid){
+  const to=direction>0?right:left;
+  if(auto?.index===to)pending=clamp(to+direction,0,6);
+  else travel(to,555);
+  return;
+ }
+ const here=progress<.5?left:right;
+ const to=clamp(here+direction,0,6);
+ travel(to,section[here]===section[to]?760:610);
+}
+function tickTravel(time){
+ const motion=auto,clock=motion.effects[0];
+ const elapsed=clock?(clock.currentTime??0):time-motion.start;
+ const t=clamp(elapsed/motion.ms);
+ // x control points of one and two thirds make the Bezier parameter linear.
+ const k=fade(t)+3*(motion.glide?.5:.08)*t*(1-t)*(1-t);
+ position(mix(motion.from,motion.end,k),!motion.effects.length);
+ if(t<1)return;
+ const next=pending;pending=-1;
+ releaseMotion();rest(motion.index);
+ if(next>=0&&next!==motion.index)travel(next);
+}
+// One wheel gesture turns one page. Preserve normal browser zoom, horizontal
+// gestures and wheel input in form fields. Reversing direction works mid-turn.
+let lastWheel=-1e5,wheelDir=0,wheelSum=0,wheelUsed=false,turnedAt=0;
+function onWheel(e){
+ if(e.defaultPrevented||e.ctrlKey||e.metaKey||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY)||!e.cancelable)return;
+ if(e.target.closest?.('select,input[type="date"],input[type="time"]')&&e.target===document.activeElement)return;
+ e.preventDefault();
+ if(!dentalIntro.input())return;
+ const now=performance.now(),sign=Math.sign(e.deltaY),gap=now-lastWheel;
+ const delta=Math.abs(e.deltaY)*(e.deltaMode===1?18:e.deltaMode===2?H:1);
+ if(gap>145||sign!==wheelDir){wheelSum=0;wheelUsed=false}
+ lastWheel=now;wheelDir=sign;
+ // Do not treat the decaying tail of a trackpad fling as another gesture.
+ if(wheelUsed&&(!auto||now-turnedAt>510)&&delta>=48&&gap>=24){wheelSum=0;wheelUsed=false}
+ if(wheelUsed)return;
+ wheelSum+=delta;
+ if(wheelSum<6)return;
+ wheelUsed=true;turnedAt=now;step(sign);
+}
+addEventListener('wheel',onWheel,{passive:false});
+function trackTo(u){
+ let i=0;
+ while(i<5&&u>track[i+1])i++;
+ present(i,i+1);position(clamp((u-track[i])/(track[i+1]-track[i])));
+}
+function finishDrag(){
+ clearTimeout(settleID);
+ if(!dragging||touching)return;
+ let finish=nearest(nativeAim);
+ const distance=nativeAim-track[origin];
+ if(Math.abs(distance)>.14&&finish===origin&&Math.sign(distance)===dir){
+  finish=clamp(origin+dir,0,6);
+ }
+ travel(finish,465,dir*(track[finish]-s)>0);
+}
+function scheduleFinish(){
+ clearTimeout(settleID);settleID=setTimeout(finishDrag,82);
+}
+addEventListener('touchstart',()=>{
+ if(!dentalIntro.input())return;
+ touching=true;touchUntil=performance.now()+800;
+ if(auto)syncScroll(s);
+},{passive:true});
+function touchDone(){
+ touching=false;touchUntil=performance.now()+450;
+ if(dragging)scheduleFinish();
+ else if(auto)syncScroll(auto.to);
+}
+for(const name of ['touchend','touchcancel'])addEventListener(name,touchDone,{passive:true});
+addEventListener('scroll',()=>{
+ const y=scrollY;
+ if(scrollMark!==null&&Math.abs(y-scrollMark)<1.5)return;
+ scrollMark=null;
+ const u=clamp(y/dist,0,track[6]);
+ if(!touching&&!dragging&&performance.now()>touchUntil){
+  // Address bar navigation, restored scroll offsets and assistive commands.
+  travel(nearest(u),470);return;
+ }
+ if(!dragging){
+  origin=nearest(s);nativeAim=s;dragging=true;pending=-1;releaseMotion();
+ }
+ if(Math.abs(nativeAim-u)>.001)dir=Math.sign(u-nativeAim);
+ nativeAim=u;
+ if(!touching)scheduleFinish();
+},{passive:true});
+addEventListener('scrollend',()=>{if(dragging&&!touching)finishDrag()},{passive:true});
+
 function frame(time){
  const dt=clamp((time-frameTime)*.001,.001,.1);
  frameTime=time;
- if(auto){
-  const z=auto.ms===0?1:clamp((time-auto.start)/auto.ms);
-  scrollTo(0,mix(auto.from,auto.to,fade(z)));
-  if(z===1)auto=null;
+ if(auto)tickTravel(time);
+ else if(dragging){
+  // A free drag always follows its real scroll offset, even on a large fling.
+  const d=nativeAim-s;
+  if(Math.abs(d)>.00005){
+   const limit=.085;
+   trackTo(s+(reduced?d:clamp(d*(1-Math.exp(-dt*39)),-limit,limit)));
+  }
  }
- const aim=clamp(scrollY/dist,0,stops[5]);
- if(!reduced && !auto && Math.abs(aim-s)<.54 && Math.abs(aim-s)>.002){
-  s=mix(s,aim,1-Math.exp(-dt*13));
- }else s=aim;
- if(lastS!==s){position();lastS=s}
  const t=reduced?0:time*.001;
  const k=1-Math.exp(-dt*5.4);
  mx=mix(mx,reduced?0:tx,k);my=mix(my,reduced?0:ty,k);
  cx=mix(cx,mx,k*.65);cy=mix(cy,my,k*.65);
- if(s<stops[1]){
+ const lo=section[left],hi=section[right];
+ if(lo===0&&progress<.78){
   if(!reduced)heroTime+=Math.min(dt,.05);
-  startFrame(heroTime);
+  startFrame(heroTime,progress);
  }
- if(s>ends[1]&&s<stops[3])arch.style.transform='translate(-50%,-50%) translate('+mx*2+'%,'+(my*4+Math.sin(t)*1.1)+'%) rotate('+(my*3-2)+'deg)';
- if(s>ends[2]&&s<stops[4])implantFrame(t);
- if(current===4)careFrame(t);
+ if(lo===2||hi===2)arch.style.transform='translate(-50%,-50%) translate('+mx*2+'%,'+(my*4+Math.sin(t)*1.1)+'%) rotate('+(my*3-2)+'deg)';
+ if(lo===3||hi===3)implantFrame(t);
+ if(current===4&&(demoStarted!==null||doneAt!==null||audible||time-lastMotion<350))careFrame(t);
  requestAnimationFrame(frame)
 }
-let idleTimer=0,scrollDir=1,oldScroll=scrollY,startTouch=false;
-addEventListener('touchstart',()=>startTouch=true,{passive:true});
-addEventListener('touchend',()=>{startTouch=false;settle()},{passive:true});
-function settle(){
- clearTimeout(idleTimer);
- idleTimer=setTimeout(()=>{
-  if(auto||startTouch||reduced)return;
-  const u=scrollY/dist;
-  for(let i=0;i<5;i++){
-   if(u<=ends[i]||u>=stops[i+1]) continue;
-   const fraction=(u-ends[i])/(stops[i+1]-ends[i]);
-   if(fraction<.055||fraction>.945)break;
-   const target=fraction>(scrollDir>0?.15:.85)?stops[i+1]:ends[i];
-   move(target,Math.max(270,Math.abs(target-u)*860));
-   break;
-  }
- },250);
-}
-addEventListener('scroll',()=>{
- if(scrollY!==oldScroll)scrollDir=Math.sign(scrollY-oldScroll);
- oldScroll=scrollY;
- if(!auto)settle();
-},{passive:true});
 const requested=scenes.findIndex(el=>'#'+el.id===location.hash);
-if(requested>=0)scrollTo(0,stops[requested]*dist);
+const initial=requested>=0?(requested>3?requested+1:requested):nearest(scrollY/dist);
+rest(initial);syncScroll(track[initial]);
+dentalIntro.start();
 requestAnimationFrame(frame);

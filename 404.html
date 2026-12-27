@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#eeedf9">
+<title>404 — Страница не найдена · Dental</title>
+<base href="/dental/">
+<script>
+if(location.protocol!=='file:')document.querySelector('base').href=location.pathname.startsWith('/dental/')?'/dental/':'/';
+</script>
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preload" as="image" href="assets/molar.png">
+<style>
+@font-face{font-family:Manrope;src:url(assets/latin.woff2);font-weight:200 800;font-display:swap}
+@font-face{font-family:Manrope;src:url(assets/cyrillic.woff2);font-weight:200 800;font-display:swap;unicode-range:U+0400-045F,U+04B0-04B1,U+2116}
+*{box-sizing:border-box}
+html{min-height:100%;background:#eeedf9;color:#14121d;--accent:#7042fb}
+body{margin:0;font:600 16px/1.4 Manrope,Arial,sans-serif;letter-spacing:-.03em;min-height:100svh;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 39%,#d5cbff 0,transparent 46%),radial-gradient(at 17% 0,#fff,#ffffff00 65%)}
+header{display:flex;align-items:center;justify-content:space-between;padding:clamp(19px,3.5svh,48px) 4.35vw 0;position:relative;z-index:2}
+a{text-decoration:none;color:inherit}
+a:focus-visible{outline:3px solid #967cff;outline-offset:6px}
+.logo{display:flex;align-items:center;font-size:clamp(25px,2.35vw,44px);font-weight:800;letter-spacing:-.075em;line-height:1}
+.logo img{width:1.16em;margin-right:.24em}
+.label{font-size:clamp(12px,1vw,18px);display:flex;align-items:center;gap:.72em;letter-spacing:-.015em}
+.label:before{content:"";width:.56em;height:.56em;background:var(--accent);border-radius:50%}
+main{flex:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2svh 3vw max(6svh,30px);overflow:hidden}
+.graphic{--size:min(75vw,126svh,1430px);width:var(--size);height:calc(var(--size)*.38);position:relative;flex-shrink:0;display:flex;align-items:center;justify-content:center;isolation:isolate;margin:0 auto 4svh}
+.fours{width:89%;height:85%;overflow:visible;fill:#16141e}
+.zero{width:30%;height:84%;border:calc(var(--size)*.038) solid var(--accent);border-radius:50%;position:absolute;left:35%;top:8%;transform:rotate(-14deg);z-index:-1}
+.tooth,.mirror,.plate,.glint{position:absolute;display:block;pointer-events:none;user-select:none;transform:translate(-50%,-50%)}
+.tooth{width:45%;left:50%;top:49%;z-index:3}
+.art{width:100%;display:block;animation:drift 5.6s ease-in-out infinite}
+.mirror{width:24%;top:59%;left:-.8%;rotate:-10deg}
+.plate{width:21%;top:38%;left:101%}
+.mirror .art{animation-delay:-3.2s}.plate .art{animation-delay:-1.5s}
+.glint{width:5.9%;fill:var(--accent);z-index:4;animation:gleam 3.6s ease-in-out infinite}
+.a{top:10%;left:34%}.b{width:3.9%;top:83%;left:66%;animation-delay:-1.4s}.c{top:81%;left:94%;width:2.4%;animation-delay:-2.6s}
+h1{font-size:clamp(34px,min(4.6vw,7.2svh),92px);font-weight:650;letter-spacing:-.067em;line-height:1.02;margin:0}
+h1 span{color:var(--accent)}
+p{font-size:clamp(14px,1.18vw,21px);font-weight:550;color:#524f64;line-height:1.5;margin:1.05em 0 1.8em}
+.home{display:inline-flex;align-items:center;gap:1.5em;min-height:clamp(48px,3.8vw,70px);padding:0 1.56em;font-weight:700;font-size:clamp(14px,1.1vw,20px);border-radius:100px;background:var(--accent);color:#fff;transition:transform .25s,background .25s}
+.home svg{width:1.35em;height:1.35em;transition:transform .25s}
+.home:hover{background:#5426dc;transform:translateY(-3px)}.home:hover svg{transform:translateX(-4px)}
+@keyframes drift{0%,100%{transform:translateY(-1.5%) rotate(-3deg)}50%{transform:translateY(1.6%) rotate(1deg)}}
+@keyframes gleam{0%,100%{scale:.82}50%{scale:1.12}}
+@media(max-aspect-ratio:9/10){
+ header{padding:3.1svh 5.6vw 0}
+ main{padding:12svh 5vw 7svh}
+ .graphic{--size:96vw;margin-bottom:min(7svh,15vw)}
+ .fours{width:94%;height:95%}.tooth{width:48%}
+ .mirror{left:9%;top:-25%;width:32%;rotate:8deg}
+ .plate{left:82%;top:-38%;width:28%}
+ .glint{width:8%}.c{left:94%;top:110%;width:4%}.b{width:5%}
+ h1{font-size:min(10.3vw,6.4svh);max-width:9em}
+ p{font-size:clamp(14px,3.9vw,18px);text-wrap:balance;max-width:19em;margin:1.2em 0 1.8em}
+}
+@media(max-height:510px) and (orientation:landscape){
+ header{padding-top:12px}.logo{font-size:21px}main{padding-top:0;padding-bottom:12px}
+ .graphic{--size:102svh;margin-bottom:2svh}.mirror{left:-12%}.plate{left:110%}
+ h1{font-size:7.5svh}p{font-size:12px;margin:.65em 0 1em}.home{font-size:12px;min-height:34px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <a class="logo" href="./" aria-label="Dental — на главную"><img src="assets/icon.svg" alt="">Dental</a>
+ <span class="label">Ошибка 404</span>
+</header>
+<main>
+ <div class="graphic" aria-hidden="true">
+  <svg class="fours" viewBox="0 0 920 340" preserveAspectRatio="none">
+   <path fill-rule="evenodd" d="M163 0H258V206H299V268H258V340H184V268H0V207ZM184 79L87 206H184Z"/><path transform="translate(621 0)" fill-rule="evenodd" d="M163 0H258V206H299V268H258V340H184V268H0V207ZM184 79L87 206H184Z"/>
+  </svg>
+  <div class="zero"></div>
+  <div class="tooth"><img class="art" src="assets/molar.png" alt=""></div>
+  <div class="mirror"><img class="art" src="assets/mirror.png" alt=""></div>
+  <div class="plate"><img class="art" src="assets/plate.png" alt=""></div>
+  <svg class="glint a" viewBox="0 0 100 100"><path d="M50 0Q55 45 100 50Q55 55 50 100Q45 55 0 50Q45 45 50 0"/></svg>
+  <svg class="glint b" viewBox="0 0 100 100"><path d="M50 0Q55 45 100 50Q55 55 50 100Q45 55 0 50Q45 45 50 0"/></svg>
+  <svg class="glint c" viewBox="0 0 100 100"><path d="M50 0Q55 45 100 50Q55 55 50 100Q45 55 0 50Q45 45 50 0"/></svg>
+ </div>
+ <h1>Страница не&nbsp;найдена<span>.</span></h1>
+ <p>Проверьте адрес или вернитесь на главную.</p>
+ <a href="./" class="home"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 12H3m7-7-7 7 7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>На главную</a>
+</main>
+<script>
+if(location.protocol==='file:')for(const a of document.links)a.href='index.html';
+</script>
+</body>
+</html>
