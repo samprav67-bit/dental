@@ -385,17 +385,17 @@ function present(a,b){
   scenes[lo].style.transform='none';scenes[lo].style.opacity=1;
  }else{
   targets.push(
-   [tint,q=>({opacity:q})],
-   [scenes[lo],q=>({opacity:1-fade((q-.08)/.6),transform:'translate3d(0,'+(-18*q)+'%,0) scale('+(1-.24*q)+')'})],
-   [scenes[hi],q=>({opacity:fade((q-.34)/.58),transform:'translate3d(0,'+(1-q)*42+'%,0) scale('+(1-(1-q)*.04)+')'})]
+   [tint,q=>({opacity:1,transform:'translate3d(0,'+(1-q)*100+'%,0)'})],
+   [scenes[lo],q=>({opacity:1,transform:'translate3d(0,'+(-100*q)+'%,0)'})],
+   [scenes[hi],q=>({opacity:1,transform:'translate3d(0,'+(1-q)*100+'%,0)'})]
   );
  }
  if(lo===0){
   targets.push(
-   [sky,q=>({opacity:1-q})],
+   [sky,q=>({opacity:1-q,transform:'translate3d(0,'+(-100*q)+'%,0)'})],
    [prop,q=>({transform:'translate3d(0,'+(-q*5)+'%,0) scale('+(1-q*.68)+')'})],
-   [word,q=>({transform:'translate3d(0,'+q*30+'%,0) scale('+(1-q*.45)+')',opacity:1-fade(q/.69)})],
-   [links,q=>({opacity:1-fade((q-.21)/.56)})]
+   [word,q=>({transform:'translate3d(0,'+(-q*H)+'px,0) scale('+(1-q*.45)+')',opacity:1-fade(q/.69)})],
+   [links,q=>({opacity:1-fade((q-.34)/.42),transform:'translate3d(0,'+(-q*100)+'%,0)'})]
   );
  }
  targets.push([meter,q=>({transform:'scaleX('+((1+mix(lo,hi,q))/6)+')'})]);
@@ -403,7 +403,10 @@ function present(a,b){
 function position(q,paint=true){
  progress=q;
  s=mix(track[left],track[right],q);
- updateNav(section[q<.5?left:right]);
+ updateNav(section[q<=.5?left:right]);
+ const dark=i=>section[i]===1||section[i]===3;
+ navigation[0].classList.toggle('night',dark(q<.94?left:right));
+ navigation[1].classList.toggle('night',dark(q<.06?left:right));
  if(paint)for(const [el,styles] of targets)Object.assign(el.style,styles(q));
 }
 function rest(index){
@@ -436,6 +439,8 @@ function releaseMotion(){
 
 let pending=-1,dragging=false,touching=false,nativeAim=0,origin=0,settleID=0,dir=1,touchUntil=0;
 function travel(index,ms=610,glide=false){
+ goal=null;
+ if(auto?.wheel)releaseMotion();
  clearTimeout(settleID);dragging=false;
  index=clamp(index,0,6);pending=-1;
  if(auto?.index===index)return;
@@ -491,12 +496,53 @@ function tickTravel(time){
  position(mix(motion.from,motion.end,k),!motion.effects.length);
  if(t<1)return;
  const next=pending;pending=-1;
- releaseMotion();rest(motion.index);
+ releaseMotion();
+ if(motion.wheel){
+  if(motion.end===0||motion.end===1)rest(motion.index);
+  advance();return;
+ }
+ rest(motion.index);
  if(next>=0&&next!==motion.index)travel(next);
 }
-// One wheel gesture turns one page. Preserve normal browser zoom, horizontal
-// gestures and wheel input in form fields. Reversing direction works mid-turn.
-let lastWheel=-1e5,wheelDir=0,wheelSum=0,wheelUsed=false,turnedAt=0;
+// Detents along the timeline. The implant occupies three equal steps, every
+// other interval has a real halfway stop. Input accumulates even while moving.
+const ticks=[0,2,4,6,9,11,13];
+let goal=null,lastWheel=-1e5,wheelDir=0,wheelSum=0;
+const tickAtView=()=>mix(ticks[left],ticks[right],progress);
+function advance(){
+ if(goal===null)return;
+ const diff=goal-tickAtView();
+ if(Math.abs(diff)<.0001){if(auto?.wheel)releaseMotion();return}
+ if(left===right){
+  const n=left,neighbor=clamp(n+Math.sign(diff),0,6);
+  if(n===neighbor)return;
+  present(Math.min(n,neighbor),Math.max(n,neighbor));
+  position(n===left?0:1);
+ }
+ const end=clamp((goal-ticks[left])/(ticks[right]-ticks[left]));
+ if(auto?.wheel&&auto.end===end)return;
+ releaseMotion();
+ const index=end===1?right:left;
+ const to=mix(track[left],track[right],end);
+ syncScroll(to);
+ if(reduced||Math.abs(end-progress)<.0001){
+  position(end);
+  if(end===0||end===1)rest(index);
+  if(Math.abs(goal-tickAtView())>.0001)advance();
+  return;
+ }
+ const ms=(section[left]===section[right]?570:415)*Math.pow(Math.abs(end-progress)*(ticks[right]-ticks[left]),.56);
+ auto={index,to,start:performance.now(),ms:Math.max(150,ms),from:progress,end,effects:[],wheel:true,
+  ease:'cubic-bezier(.333333,.08,.666667,1)'};
+ animateLayers(auto);
+}
+function notch(sign){
+ if(auto&&!auto.wheel)return;
+ clearTimeout(settleID);dragging=false;pending=-1;
+ const pos=goal??Math.round(tickAtView());
+ goal=clamp(pos+sign,0,ticks[6]);
+ advance();
+}
 function onWheel(e){
  if(e.defaultPrevented||e.ctrlKey||e.metaKey||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY)||!e.cancelable)return;
  if(e.target.closest?.('select,input[type="date"],input[type="time"]')&&e.target===document.activeElement)return;
@@ -504,16 +550,19 @@ function onWheel(e){
  if(!dentalIntro.input())return;
  const now=performance.now(),sign=Math.sign(e.deltaY),gap=now-lastWheel;
  const delta=Math.abs(e.deltaY)*(e.deltaMode===1?18:e.deltaMode===2?H:1);
- if(gap>145||sign!==wheelDir){wheelSum=0;wheelUsed=false}
+ if(gap>155||sign!==wheelDir)wheelSum=0;
  lastWheel=now;wheelDir=sign;
- // Do not treat the decaying tail of a trackpad fling as another gesture.
- if(wheelUsed&&(!auto||now-turnedAt>510)&&delta>=48&&gap>=24){wheelSum=0;wheelUsed=false}
- if(wheelUsed)return;
+ // Discrete wheels send a full detent per event. Group fine trackpad pixels.
+ if(e.deltaMode||delta>=48){wheelSum=0;notch(sign);return}
  wheelSum+=delta;
- if(wheelSum<6)return;
- wheelUsed=true;turnedAt=now;step(sign);
+ if(wheelSum>=80){wheelSum-=80;notch(sign)}
 }
 addEventListener('wheel',onWheel,{passive:false});
+function stopAtTick(v){
+ let i=0;
+ while(i<5&&v>ticks[i+1])i++;
+ return mix(track[i],track[i+1],clamp((v-ticks[i])/(ticks[i+1]-ticks[i])));
+}
 function trackTo(u){
  let i=0;
  while(i<5&&u>track[i+1])i++;
@@ -522,12 +571,9 @@ function trackTo(u){
 function finishDrag(){
  clearTimeout(settleID);
  if(!dragging||touching)return;
- let finish=nearest(nativeAim);
- const distance=nativeAim-track[origin];
- if(Math.abs(distance)>.14&&finish===origin&&Math.sign(distance)===dir){
-  finish=clamp(origin+dir,0,6);
- }
- travel(finish,465,dir*(track[finish]-s)>0);
+ const d=nativeAim-stopAtTick(origin);
+ goal=clamp(origin+(Math.abs(d)>.065?Math.sign(d):0),0,ticks[6]);
+ dragging=false;advance();syncScroll(stopAtTick(goal));
 }
 function scheduleFinish(){
  clearTimeout(settleID);settleID=setTimeout(finishDrag,82);
@@ -553,10 +599,10 @@ addEventListener('scroll',()=>{
   travel(nearest(u),470);return;
  }
  if(!dragging){
-  origin=nearest(s);nativeAim=s;dragging=true;pending=-1;releaseMotion();
+  origin=goal??Math.round(tickAtView());nativeAim=s;dragging=true;pending=-1;goal=null;releaseMotion();
  }
  if(Math.abs(nativeAim-u)>.001)dir=Math.sign(u-nativeAim);
- nativeAim=u;
+ nativeAim=clamp(u,stopAtTick(origin-1),stopAtTick(origin+1));
  if(!touching)scheduleFinish();
 },{passive:true});
 addEventListener('scrollend',()=>{if(dragging&&!touching)finishDrag()},{passive:true});
