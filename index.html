@@ -6,9 +6,9 @@
 <title>Dental — Студия стоматологии</title>
 <meta name="theme-color" content="#edecfa">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="src/style.css?v=care2">
+<link rel="stylesheet" href="src/style.css?v=care3">
 <link rel="preload" href="assets/molar.png" as="image">
-<script defer src="src/main.js?v=care2"></script>
+<script defer src="src/main.js?v=care3"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -59,7 +59,7 @@
   <div class="eyebrow">Модель улыбки</div>
   <h2>До и после<span>.</span></h2>
   <div class="slider" style="--split:50%">
-   <img src="assets/after.png" alt="Ровные белые зубы" draggable="false">
+   <img id="cleanSmile" src="assets/after.png" alt="Ровные белые зубы" draggable="false">
    <img src="assets/before.png" class="dirty" alt="Неровные зубы с налётом" draggable="false">
    <div class="divider"><span><svg viewBox="0 0 32 18"><path d="m10 3-6 6 6 6M22 3l6 6-6 6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></span></div>
    <input type="range" min="0" max="100" value="50" aria-label="Сравнить состояние зубов до и после">
@@ -82,15 +82,15 @@
  <div class="model screw"><img src="assets/implant-0.png" alt="Титановый винт"><img src="assets/implant-1.png" alt="Абатмент"><img src="assets/implant-2.png" alt="Коронка"></div>
 </section>
 <section class="scene" id="care" aria-label="Зубные щётки и пасты" inert>
- <div class="copy"><div class="eyebrow"><span class="dot"></span>Домашний уход</div><h2>Щётки<br>и пасты<span>.</span></h2>
- <p id="careLabel">Электрическая щётка и мятная паста. Водите щёткой влево и вправо или нажмите «Почистить зубы».</p>
+ <div class="copy"><div class="eyebrow"><span class="dot"></span>Домашний уход</div><h2>Щётки <br>и пасты<span>.</span></h2>
+ <p id="careLabel" aria-live="polite">Электрическая щётка и мятная паста. Водите щёткой влево и вправо или нажмите «Почистить зубы».</p>
  <button class="pill purple brushToggle" disabled>Почистить зубы <svg><use href="#arrow"/></svg></button>
  <button id="sound" aria-label="Выключить звук щётки" aria-pressed="true" title="Выключить звук щётки">
  <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.85" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4 5.5 9H2v6h3.5l5.5 5z"/><path class="wave" d="M15 8a6 6 0 0 1 0 8m3.3-11.3a10 10 0 0 1 0 14.6"/><path class="mute" d="m16 10 5 5m-5 0 5-5"/></svg>
  </button><span id="silent"></span></div>
  <div class="model wash" aria-label="Модель чистки зубов">
-  <img class="plaque" src="assets/after.png" alt="Модель зубов для чистки" width="1980" height="900">
-  <canvas id="dirt"></canvas>
+  <img class="plaque" src="assets/plaque.png" alt="Зубной ряд до чистки" width="1980" height="900">
+  <canvas id="polish" width="1320" height="600" aria-hidden="true" hidden></canvas>
   <div class="paste"></div><div class="foam"></div>
   <div id="brush"><img src="assets/scrub0.png" alt="Щетинки щётки касаются эмали"><img src="assets/scrub1.png" alt=""><img src="assets/scrub2.png" alt=""></div>
   <div class="flash"></div>

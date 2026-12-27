@@ -193,33 +193,24 @@ function implantFrame(t){
  buttonText('.assemble',k>.5?'Разобрать ':'Собрать ');
 }
 // Vertical scrolling only navigates scenes. Strokes remove plaque from the areas touched.
-const teeth=$('.plaque'),dirt=$('#dirt'),brush=$('#brush'),foam=$('.foam'),flash=$('.flash');
-const wash=$('.wash'),layer=dirt.getContext('2d'),original=document.createElement('canvas');
+const teeth=$('.plaque'),enamel=$('#cleanSmile'),polish=$('#polish'),brush=$('#brush'),foam=$('.foam'),flash=$('.flash');
+const wash=$('.wash'),layer=polish.getContext('2d');
 const careLabel=$('#careLabel'),careDefault=careLabel.textContent;
 const views=all('#brush img'),paste=$('.paste'),soundButton=$('#sound');
 const audio=new Audio('assets/brush.mp3');
 audio.loop=true;audio.preload='auto';audio.volume=.55;
 let seed=8191;
 function random(){seed=seed*16807%2147483647;return seed/2147483647}
-function preparePlaque(){
- original.width=dirt.width=1320;original.height=dirt.height=600;
- const c=original.getContext('2d');
- c.drawImage(teeth,0,0,1320,600);
- c.globalCompositeOperation='source-atop';
- for(let i=0;i<270;i++){
-  const x=40+random()*1240,y=(i%2?198:389)+random()*89-39,r=10+random()*43;
-  const g=c.createRadialGradient(x,y,0,x,y,r);
-  g.addColorStop(0,i%3?'rgba(146,76,15,.37)':'rgba(188,124,34,.44)');g.addColorStop(1,'rgba(147,64,12,0)');
-  c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);
- }
- // Soften the edges at the gums without relying on browser-specific CSS masks.
- const gumFade=c.createLinearGradient(0,0,0,600);
- for(const [pos,value] of [[.14,'transparent'],[.33,'black'],[.65,'black'],[.85,'transparent']])gumFade.addColorStop(pos,value);
- c.globalCompositeOperation='destination-in';c.fillStyle=gumFade;c.fillRect(0,0,1320,600);
- layer.drawImage(original,0,0);
- teeth.classList.add('ready');$('.brushToggle').disabled=false;
+// The stained render is always the base layer. Wait for the complete images
+// before enabling a stroke. A known image width alone does not mean it is ready.
+const requiredImages=[teeth,enamel,...views];
+function readyToClean(){
+ if(!requiredImages.every(img=>img.complete&&img.naturalWidth>0))return;
+ teeth.classList.add('ready');
+ $('.brushToggle').disabled=false;
 }
-if(teeth.naturalWidth)preparePlaque();else teeth.addEventListener('load',preparePlaque,{once:true});
+for(const img of requiredImages)img.addEventListener('load',readyToClean,{once:true});
+readyToClean();
 for(let i=0;i<85;i++){
  const b=document.createElement('i'),x=random();
  b.style.left=x*94+'%';b.style.top=(25+random()*40)+'%';
@@ -259,40 +250,57 @@ let covered=0,stroke=null,demoStarted=null,brushPos=0,lastMotion=-1000,doneAt=nu
 function resetCare(){
  stroke=null;demoStarted=null;brushPos=0;lastMotion=-1000;doneAt=null;
  wash.classList.remove('held');stopSound();covered=0;cleared.fill(0);
- layer.clearRect(0,0,dirt.width,dirt.height);
- if(teeth.classList.contains('ready'))layer.drawImage(original,0,0);
+ polish.hidden=true;
+ layer.clearRect(0,0,polish.width,polish.height);
  careLabel.textContent=careDefault;buttonText('.brushToggle','Почистить зубы ');
  careFrame(0);
 }
+function showBrushedAreas(){
+ const w=polish.width,h=polish.height;
+ polish.hidden=covered===0;
+ if(!covered)return;
+ layer.clearRect(0,0,w,h);
+ layer.drawImage(enamel,0,0,w,h);
+ if(covered===100)return;
+ // Restrict the clean enamel to the union of the strokes. Feather both sides.
+ const mask=layer.createLinearGradient(0,0,w,0);
+ for(let i=0;i<cleared.length;){
+  if(!cleared[i]){i++;continue}
+  const start=i;
+  while(i<cleared.length&&cleared[i])i++;
+  const a=start===0?0:.055+.89*start/100;
+  const b=i===100?1:.055+.89*i/100;
+  if(a>0)mask.addColorStop(a,'transparent');
+  mask.addColorStop(a>0?a+.017:0,'black');
+  mask.addColorStop(b<1?b-.017:1,'black');
+  if(b<1)mask.addColorStop(b,'transparent');
+ }
+ layer.save();layer.globalCompositeOperation='destination-in';layer.fillStyle=mask;
+ layer.fillRect(0,0,w,h);layer.restore();
+}
+polish.addEventListener('contextrestored',showBrushedAreas);
 function sweep(from,to,now){
  if(doneAt!==null)return;
  const lo=clamp(Math.min(from,to)-.075),hi=clamp(Math.max(from,to)+.075);
- const left=lo===0?0:(.055+lo*.89)*dirt.width;
- const right=hi===1?dirt.width:(.055+hi*.89)*dirt.width;
- layer.clearRect(left,0,right-left,dirt.height);
- // Feather the boundary of each stroke on the stained layer only.
- const edge=24,gradient=layer.createLinearGradient(left-edge,0,right+edge,0);
- const border=edge/(right-left+2*edge);
- gradient.addColorStop(0,'transparent');gradient.addColorStop(border,'black');
- gradient.addColorStop(1-border,'black');gradient.addColorStop(1,'transparent');
- layer.save();layer.globalCompositeOperation='destination-out';layer.fillStyle=gradient;
- layer.fillRect(left-edge,0,right-left+2*edge,dirt.height);layer.restore();
+ const previous=covered;
  for(let i=Math.floor(lo*100);i<Math.ceil(hi*100);i++){
   if(!cleared[i]){cleared[i]=1;covered++}
  }
+ if(previous!==covered)showBrushedAreas();
  brushPos=to;lastMotion=now;
  if(covered===100){
-  layer.clearRect(0,0,dirt.width,dirt.height);
   doneAt=now;demoStarted=null;stopSound();
   careLabel.textContent='Готово! Эмаль блестит. Нажмите «Сначала», чтобы повторить чистку.';
   buttonText('.brushToggle','Сначала ');
  }else {if(audible)audio.volume=.58;playSound()}
 }
-const brushX=(x,box)=>clamp(((x-box.left)/box.width-.055)/.89);
+const brushX=(x,box)=>clamp(((x-box.left)/box.width-.055)/.89+stroke.offset);
 wash.addEventListener('pointerdown',e=>{
  if(!teeth.classList.contains('ready')||current!==4||e.button!==0||!e.isPrimary||doneAt!==null)return;
  // A tap or the beginning of a vertical swipe must not clean a tooth.
- stroke={id:e.pointerId,x:e.clientX,y:e.clientY,box:wash.getBoundingClientRect(),active:false};
+ const box=wash.getBoundingClientRect();
+ const offset=e.target===brush?brushPos-((e.clientX-box.left)/box.width-.055)/.89:0;
+ stroke={id:e.pointerId,x:e.clientX,y:e.clientY,box,offset,active:false};
  wash.setPointerCapture(e.pointerId);
 });
 wash.addEventListener('pointermove',e=>{
@@ -340,6 +348,7 @@ function careFrame(t){
  paste.style.transform='translate(-50%,-50%) rotate('+(tilt-42)+'deg)';
  paste.style.left=contact+'%';paste.style.top=y+'%';paste.style.opacity=(1-rise)*(1-.85*fade(covered/35));
  brush.style.left=(contact-12.2+rise*12)+'%';brush.style.top=(y-35+rise*14)+'%';
+ brush.style.visibility=rise>=1?'hidden':'visible';
  brush.style.opacity=1-rise;brush.style.transform='rotate('+tilt+'deg)';
  const roll=press*(1+.97*Math.sin(.63*phase+.8));
  views[1].style.opacity=clamp(roll);views[2].style.opacity=clamp(roll-1);
@@ -445,4 +454,3 @@ addEventListener('scroll',()=>{
 const requested=scenes.findIndex(el=>'#'+el.id===location.hash);
 if(requested>=0)scrollTo(0,stops[requested]*dist);
 requestAnimationFrame(frame);
-
