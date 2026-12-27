@@ -86,7 +86,7 @@ function updateNav(n){
  for(const el of navigation)el.classList.toggle('night',n===1||n===3);
  $('.counter b').textContent='0'+(n+1);
  further.classList.toggle('top',n===5);
- further.lastElementChild.textContent=n===5?'Наверх':'Листайте вниз';
+ further.lastElementChild.textContent=n===5?'В начало':'Листайте вправо';
  scenes.forEach((el,i)=>{
   el.classList.toggle('active',i===n);el.inert=i!==n;
   bar.children[i].classList.toggle('active',i===n);
@@ -121,7 +121,6 @@ function startFrame(t,q=0){
   const rz=mx*4*d+Math.cos(t*.61+i*3)*2.4*d+q*15*(i%2?1:-1);
   el.style.transform='translate(-50%,-50%) translate3d('+dx+'px,'+dy+'px,0) rotate('+rz+'deg) scale('+(el.style.getPropertyValue('--sz')||1)+')';
  }
- chain.draw(t,q,cx,cy);
 }
 const range=$('.slider input');
 range.oninput=()=>{$('.slider').style.setProperty('--split',range.value+'%');range.setAttribute('aria-valuetext',range.value+'% до, '+(100-range.value)+'% после')};
@@ -143,7 +142,7 @@ const partCopy=['Титановый винт служит опорой конс�
 function selectPart(n){
  selected=n;pieces.forEach((im,i)=>im.style.opacity=n<0||i===n?1:.24);
  pButtons.forEach(b=>b.setAttribute('aria-pressed',+b.dataset.part===n));
- $('#partText').textContent=n<0?'Выберите деталь или прокрутите вниз, чтобы собрать модель.':partCopy[n]
+ $('#partText').textContent=n<0?'Выберите деталь или продолжайте листать, чтобы собрать модель.':partCopy[n]
 }
 pButtons.forEach(b=>b.onclick=()=>{
  const n=+b.dataset.part;selectPart(selected===n?-1:n);
@@ -160,7 +159,7 @@ function implantFrame(t){
  screw.style.transform='translate(-50%,'+(-50-k*10+my*3+Math.sin(t)*.9)+'%) rotate('+(-12+mx*5+k*16)+'deg)';
  buttonText('.assemble',k>.5?'Разобрать ':'Собрать ');
 }
-// Vertical scrolling only navigates scenes. Strokes remove plaque from the areas touched.
+// Horizontal brush strokes remove plaque from the areas touched.
 const teeth=$('.plaque'),enamel=$('#cleanSmile'),polish=$('#polish'),brush=$('#brush'),foam=$('.foam'),flash=$('.flash');
 const wash=$('.wash'),layer=polish.getContext('2d');
 const careLabel=$('#careLabel'),careDefault=careLabel.textContent;
@@ -349,7 +348,7 @@ $('.planner').onsubmit=e=>{
 };
 // The only properties animated across panels are transforms and opacity. Keep
 // expensive background paint and data loading out of the per-frame path.
-const arch=$('.arch'),count=$('.counter'),meter=document.createElement('span');
+const arch=$('.arch'),meter=document.createElement('span');
 $('.counter i').append(meter);
 const queuedImages=new WeakSet();
 function warm(id){
@@ -365,273 +364,216 @@ function nearest(u){
  while(i<6&&u>=(track[i]+track[i+1])*.5)i++;
  return i;
 }
-let left=-1,right=-1,progress=0,targets=[],heroTime=0;
-function present(a,b){
- if(left===a&&right===b)return;
- left=a;right=b;
- const lo=section[a],hi=section[b],same=lo===hi;
- for(let i=0;i<scenes.length;i++){
-  const active=i===lo||i===hi;
-  scenes[i].style.visibility=active?'visible':'hidden';
-  scenes[i].classList.toggle('onstage',active);
+// The camera moves along one horizontal strip. Positions 3..4 drive the
+// implant in place. Leave room between groups for the chain to flow past.
+const captions=scenes.map(el=>el.querySelector('.copy'));
+let camera=0,world=0,velocity=0,heroTime=0,visibleFrom=-1;
+let gesture=null,wheelTimer=0,touch=null;
+function at(points,x){
+ const i=Math.min(5,Math.floor(x));
+ return mix(points[i],points[i+1],x-i);
+}
+function paint(x){
+ camera=x;s=at(track,x);
+ const next=at(section,x);
+ if(world===next&&visibleFrom!==-1)return;
+ world=next;
+ const lo=Math.floor(world),hi=Math.min(5,lo+1),p=world-lo;
+ if(visibleFrom!==lo){
+  visibleFrom=lo;
+  scenes.forEach((el,i)=>{
+   const on=i===lo||i===hi;
+   el.classList.toggle('onstage',on);
+   el.style.visibility=on?'visible':'hidden';
+  });
+  word.style.visibility=sky.style.visibility=lo===0?'visible':'hidden';
+  main.style.backgroundColor=skies[lo];
+  tint.style.backgroundColor=skies[hi];
+  warm(lo-1);warm(lo);warm(hi);warm(hi+1);
  }
- links.style.visibility=word.style.visibility=sky.style.visibility=lo===0?'visible':'hidden';
- main.style.backgroundColor=skies[lo];
- tint.style.backgroundColor=skies[hi];
- tint.style.visibility=same?'hidden':'visible';
- warm(lo);warm(hi);
- targets=[];
- if(same){
-  scenes[lo].style.transform='none';scenes[lo].style.opacity=1;
- }else{
-  targets.push(
-   [tint,q=>({opacity:fade((q-.38)/.54)})],
-   [scenes[lo],q=>({opacity:1-fade((q-.42)/.36),transform:'perspective(1800px) translate3d(0,'+(-24*q)+'%,'+(-700*q)+'px)'})],
-   [scenes[hi],q=>({opacity:fade((q-.57)/.37),transform:'translate3d(0,'+(1-q)*52+'%,0)'})]
-  );
+ // The header and footer are outside the strip. Slide the content at full size.
+ const span=lo===0?128:112;
+ for(let i=lo;i<=hi;i++){
+  const dx=i-world;
+  scenes[i].style.transform='translate3d('+(dx*span)+'%,0,0)';
+  if(captions[i])captions[i].style.translate=(-dx*(1-Math.abs(dx))*16)+'vw';
  }
  if(lo===0){
-  targets.push(
-   [sky,q=>({opacity:1-q})],
-   [prop,q=>({transform:'translate3d(0,'+(-q*5)+'%,0) scale('+(1-q*.7)+')'})],
-   [word,q=>({transform:'translate3d(0,'+q*30+'%,0) scale('+(1-q*.45)+')',opacity:1-fade(q/.84)})],
-   [links,q=>({opacity:1-fade((q-.45)/.33)})]
-  );
+  word.style.transform='translate3d('+(-world*110)+'vw,0,0)';
+  prop.style.transform='translate3d('+(-world*10)+'vw,0,0)';
+  sky.style.opacity=1-fade(p);
  }
- targets.push([meter,q=>({transform:'scaleX('+((1+mix(lo,hi,q))/6)+')'})]);
+ tint.style.opacity=lo===0?fade((p-.25)/.68):fade(p);
+ // Keep the metal in the background behind the copy, with more contrast in transit.
+ links.style.opacity=(1-fade(world)*(.48-.33*Math.sin(p*Math.PI)))*(1-fade((world-4.65)/.35));
+ meter.style.transform='scaleX('+((1+world)/6)+')';
+ updateNav(Math.round(world));
 }
-function position(q,paint=true){
- progress=q;
- s=mix(track[left],track[right],q);
- updateNav(section[q<=.5?left:right]);
- if(paint)for(const [el,styles] of targets)Object.assign(el.style,styles(q));
+function cancelGesture(){
+ clearTimeout(wheelTimer);gesture=null;touch=null;
 }
-function rest(index){
- present(index,index);position(0);
- warm(section[index]-1);warm(section[index]+1);
+function aim(x,rate){
+ x=clamp(x,0,6);
+ auto={end:x,to:at(track,x),rate};
 }
-// Let the browser compositor advance a complete slide, including the exit of
-// the foreground objects. Native touch dragging uses the same pose functions.
-function animateLayers(move){
- if(!Element.prototype.animate)return;
- const timing={duration:move.ms,fill:'both',easing:move.ease};
- try{
-  for(const [element,styles] of targets){
-   const frames=[];
-   for(let i=0;i<=16;i++)frames.push(styles(mix(move.from,move.end,i/16)));
-   const anim=element.animate(frames,timing);
-   move.effects.push(anim);
-  }
- }catch{
-  for(const anim of move.effects)anim.cancel();
-  move.effects.length=0;
+function settle(x,ms=1450){
+ cancelGesture();
+ if(auto?.duration&&auto.end===x)return;
+ const distance=x-camera;
+ if(reduced||Math.abs(distance)<.0002){
+  velocity=0;paint(x);auto=null;syncScroll(s);return;
  }
-}
-function releaseMotion(){
- if(!auto)return;
- position(progress);
- for(const effect of auto.effects)effect.cancel();
- auto=null;
-}
-
-let pending=-1,dragging=false,touching=false,nativeAim=0,origin=0,settleID=0,dir=1,touchUntil=0;
-function travel(index,ms=610,glide=false){
- goal=null;
- if(auto?.wheel)releaseMotion();
- clearTimeout(settleID);dragging=false;
- index=clamp(index,0,6);pending=-1;
- if(auto?.index===index)return;
- if(index!==left&&index!==right&&left!==right&&progress>.001&&progress<.999){
-  // There can be one following request. Repeated input never restarts the
-  // current slide or queues every intermediate panel of a menu jump.
-  const via=auto?auto.index:(progress<.5?left:right);
-  if(!auto)travel(via,300,true);
-  if(auto)pending=index;else travel(index);
-  return;
- }
- releaseMotion();
- if(index!==left&&index!==right){
-  const base=progress<.5?left:right;
-  present(Math.min(base,index),Math.max(base,index));
-  position(base===left?0:1);
- }
- const end=index===left?0:1,delta=Math.abs(end-progress);
- syncScroll(track[index]);
- if(reduced||delta<.002||left===right){
-  rest(index);return;
- }
- const duration=Math.max(140,ms*Math.pow(delta,.62));
- const start=performance.now();
- auto={index,to:track[index],start,ms:duration,from:progress,end,effects:[],glide,
-  ease:glide?'cubic-bezier(.333333,.50,.666667,1)':'cubic-bezier(.333333,.08,.666667,1)'};
- animateLayers(auto);
+ // Ease a mouse click or the remainder of a swipe to a stop. Carry through
+ // the existing speed so a second turn of the wheel never restarts at zero.
+ const duration=clamp(ms*.001*Math.pow(Math.abs(distance),.61),.20,2.15);
+ const tangent=clamp(velocity*duration/distance,0,2.65);
+ auto={end:x,to:at(track,x),from:camera,duration,tangent,elapsed:0};
 }
 function move(target,ms=650){
- menuOpen(false);travel(nearest(target),ms);
+ menuOpen(false);settle(nearest(target),ms);
 }
 function jump(id){
- menuOpen(false);travel(id>3?id+1:id);
+ menuOpen(false);
+ const x=id>3?id+1:id;
+ settle(x);
 }
-function step(direction){
- const mid=left!==right&&progress>0&&progress<1;
- if(auto||mid){
-  const to=direction>0?right:left;
-  if(auto?.index===to)pending=clamp(to+direction,0,6);
-  else travel(to,555);
+function station(x){
+ return x>3&&x<4?Math.round(x*3)/3:Math.round(x);
+}
+function adjacent(x,dir){
+ const assembly=dir>0?x>=3&&x<4:x>3&&x<=4;
+ return clamp(x+dir*(assembly?1/3:1),0,6);
+}
+function step(dir){
+ const from=station(auto?auto.end:camera),to=adjacent(from,dir);
+ // Repeated wheel events should not stack new panels during a pan. Three
+ // quick clicks can still assemble the implant without leaving its scene.
+ if(auto&&dir*(auto.end-camera)>.12){
+  const assembling=world===3&&to>=3&&to<=4;
+  if(!assembling)return;
+ }
+ settle(to,at(section,from)===at(section,to)?930:1450);
+}
+// Precision input follows the finger with a critically damped spring.
+function integrate(dt){
+ if(!auto)return;
+ const {end,rate,duration}=auto;
+ if(duration){
+  const u=clamp((auto.elapsed+=dt)/duration);
+  const {from,tangent}=auto;
+  const v=1-u;
+  velocity=(end-from)/duration*v*(6*u+tangent*(1-3*u));
+  paint(mix(from,end,fade(u)+tangent*u*v*v));
+  if(u===1){auto=null;syncScroll(s)}
   return;
  }
- const here=progress<.5?left:right;
- const to=clamp(here+direction,0,6);
- travel(to,section[here]===section[to]?760:610);
+ const delta=camera-end;
+ const e=Math.exp(-rate*dt),a=(velocity+rate*delta)*dt;
+ velocity=(velocity-rate*a)*e;
+ const x=clamp(end+(delta+a)*e,0,6);
+ if(reduced||(Math.abs(x-end)<.00045&&Math.abs(velocity)<.006)){
+  paint(end);velocity=0;auto=null;
+  if(!touch&&!gesture)syncScroll(s);
+ }else paint(x);
 }
-function tickTravel(time){
- const motion=auto,clock=motion.effects[0];
- const elapsed=clock?(clock.currentTime??0):time-motion.start;
- const t=clamp(elapsed/motion.ms);
- // x control points of one and two thirds make the Bezier parameter linear.
- const k=fade(t)+3*(motion.glide?.5:.08)*t*(1-t)*(1-t);
- position(mix(motion.from,motion.end,k),!motion.effects.length);
- if(t<1)return;
- const next=pending;pending=-1;
- releaseMotion();
- if(motion.wheel){
-  if(motion.end===0||motion.end===1)rest(motion.index);
-  advance();return;
- }
- rest(motion.index);
- if(next>=0&&next!==motion.index)travel(next);
+function release(origin,target,drift=0){
+ const from=station(origin),d=target-origin;
+ let end=station(clamp(target+drift,0,6));
+ if(end===from&&Math.abs(d+drift)>.058)end=adjacent(from,Math.sign(d+drift));
+ settle(end);
 }
-// Detents along the timeline. The implant occupies three equal steps, every
-// other interval has a real halfway stop. Input accumulates even while moving.
-const ticks=[0,2,4,6,9,11,13];
-let goal=null,lastWheel=-1e5,wheelDir=0,wheelSum=0;
-const tickAtView=()=>mix(ticks[left],ticks[right],progress);
-function advance(){
- if(goal===null)return;
- const diff=goal-tickAtView();
- if(Math.abs(diff)<.0001){if(auto?.wheel)releaseMotion();return}
- if(left===right){
-  const n=left,neighbor=clamp(n+Math.sign(diff),0,6);
-  if(n===neighbor)return;
-  present(Math.min(n,neighbor),Math.max(n,neighbor));
-  position(n===left?0:1);
+function endWheel(){
+ if(!gesture)return;
+ release(gesture.from,gesture.aim);
+}
+addEventListener('wheel',e=>{
+ if(e.defaultPrevented||e.ctrlKey||e.metaKey||touch)return;
+ const horizontal=Math.abs(e.deltaX)>Math.abs(e.deltaY);
+ const raw=horizontal?e.deltaX:e.deltaY;
+ if(!raw||e.target.closest?.('select,input[type="date"],input[type="time"]')===document.activeElement)return;
+ if(e.cancelable)e.preventDefault();
+ if(!dentalIntro.input())return;
+ // Line wheels and discrete mouse detents take one step. A two-axis trackpad
+ // follows the actual pixel distance, including its momentum events.
+ const n=Math.abs(raw);
+ const detent=e.deltaMode!==0||(!horizontal&&!gesture&&n>=60&&
+  (Number.isInteger(n/10)||Math.abs(n-100)<2||Math.abs(n-120)<2));
+ if(detent){
+  if(gesture)endWheel();
+  step(Math.sign(raw));return;
  }
- const end=clamp((goal-ticks[left])/(ticks[right]-ticks[left]));
- if(auto?.wheel&&auto.end===end)return;
- releaseMotion();
- const index=end===1?right:left;
- const to=mix(track[left],track[right],end);
- syncScroll(to);
- if(reduced||Math.abs(end-progress)<.0001){
-  position(end);
-  if(end===0||end===1)rest(index);
-  if(Math.abs(goal-tickAtView())>.0001)advance();
+ if(!gesture){
+  const base=station(camera);
+  gesture={from:camera,aim:camera,min:Math.max(0,base-1),max:Math.min(6,base+1)};
+ }
+ const span=horizontal?clamp(W*.98,560,1450):clamp(H*1.16,570,1220);
+ gesture.aim=clamp(gesture.aim+raw/span,gesture.min,gesture.max);
+ aim(gesture.aim,8);
+ clearTimeout(wheelTimer);wheelTimer=setTimeout(endWheel,140);
+},{passive:false});
+
+// Touch follows the finger on either axis. A horizontal stroke inside the
+// comparison slider or the toothbrush stays with that control.
+addEventListener('touchstart',e=>{
+ if(e.touches.length!==1){
+  if(touch)settle(station(camera));
   return;
  }
- const ms=(section[left]===section[right]?570:415)*Math.pow(Math.abs(end-progress)*(ticks[right]-ticks[left]),.56);
- auto={index,to,start:performance.now(),ms:Math.max(150,ms),from:progress,end,effects:[],wheel:true,
-  ease:'cubic-bezier(.333333,.08,.666667,1)'};
- animateLayers(auto);
-}
-function notch(sign){
- if(auto&&!auto.wheel)return;
- clearTimeout(settleID);dragging=false;pending=-1;
- const pos=goal??Math.round(tickAtView());
- goal=clamp(pos+sign,0,ticks[6]);
- advance();
-}
-function onWheel(e){
- if(e.defaultPrevented||e.ctrlKey||e.metaKey||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY)||!e.cancelable)return;
- if(e.target.closest?.('select,input[type="date"],input[type="time"]')&&e.target===document.activeElement)return;
- e.preventDefault();
- if(!dentalIntro.input())return;
- const now=performance.now(),sign=Math.sign(e.deltaY),gap=now-lastWheel;
- const delta=Math.abs(e.deltaY)*(e.deltaMode===1?18:e.deltaMode===2?H:1);
- if(gap>155||sign!==wheelDir)wheelSum=0;
- lastWheel=now;wheelDir=sign;
- // Discrete wheels send a full detent per event. Group fine trackpad pixels.
- if(e.deltaMode||delta>=48){wheelSum=0;notch(sign);return}
- wheelSum+=delta;
- if(wheelSum>=80){wheelSum-=80;notch(sign)}
-}
-addEventListener('wheel',onWheel,{passive:false});
-function stopAtTick(v){
- let i=0;
- while(i<5&&v>ticks[i+1])i++;
- return mix(track[i],track[i+1],clamp((v-ticks[i])/(ticks[i+1]-ticks[i])));
-}
-function trackTo(u){
- let i=0;
- while(i<5&&u>track[i+1])i++;
- present(i,i+1);position(clamp((u-track[i])/(track[i+1]-track[i])));
-}
-function finishDrag(){
- clearTimeout(settleID);
- if(!dragging||touching)return;
- const d=nativeAim-stopAtTick(origin);
- goal=clamp(origin+(Math.abs(d)>.065?Math.sign(d):0),0,ticks[6]);
- dragging=false;advance();syncScroll(stopAtTick(goal));
-}
-function scheduleFinish(){
- clearTimeout(settleID);settleID=setTimeout(finishDrag,82);
-}
-addEventListener('touchstart',()=>{
- if(!dentalIntro.input())return;
- touching=true;touchUntil=performance.now()+800;
- if(auto)syncScroll(s);
+ if(e.target.closest('input:not([type=range]),select,textarea,nav,#intro')||!dentalIntro.input())return;
+ const finger=e.touches[0];
+ touch={x:finger.clientX,y:finger.clientY,control:!!e.target.closest('.slider,.wash'),
+  axis:null,speed:0,at:e.timeStamp,last:0};
 },{passive:true});
-function touchDone(){
- touching=false;touchUntil=performance.now()+450;
- if(dragging)scheduleFinish();
- else if(auto)syncScroll(auto.to);
+addEventListener('touchmove',e=>{
+ if(!touch||e.touches.length!==1)return;
+ const finger=e.touches[0],dx=touch.x-finger.clientX,dy=touch.y-finger.clientY;
+ if(!touch.axis){
+  if(Math.max(Math.abs(dx),Math.abs(dy))<6)return;
+  touch.axis=Math.abs(dx)>Math.abs(dy)?'x':'y';
+  if(touch.control&&touch.axis==='x'){touch=null;return}
+  clearTimeout(wheelTimer);gesture=null;
+  touch.from=camera;velocity=0;
+ }
+ const d=.84*(touch.axis==='x'?dx/W:dy/H);
+ touch.speed=mix(touch.speed,(d-touch.last)/Math.max(8,e.timeStamp-touch.at),.65);
+ touch.last=d;touch.at=e.timeStamp;
+ touch.aim=clamp(touch.from+d,0,6);
+ aim(touch.aim,46);
+},{passive:true});
+function endTouch(e){
+ const drag=touch;touch=null;
+ if(!drag?.axis)return;
+ const drift=e.type==='touchend'&&e.timeStamp-drag.at<85?clamp(drag.speed*65,-.20,.20):0;
+ release(drag.from,drag.aim,drift);
 }
-for(const name of ['touchend','touchcancel'])addEventListener(name,touchDone,{passive:true});
+for(const name of ['touchend','touchcancel'])addEventListener(name,endTouch,{passive:true});
 addEventListener('scroll',()=>{
- const y=scrollY;
- if(scrollMark!==null&&Math.abs(y-scrollMark)<1.5)return;
+ if(scrollMark!==null&&Math.abs(scrollY-scrollMark)<1.5)return;
  scrollMark=null;
- const u=clamp(y/dist,0,track[6]);
- if(!touching&&!dragging&&performance.now()>touchUntil){
-  // Address bar navigation, restored scroll offsets and assistive commands.
-  travel(nearest(u),470);return;
- }
- if(!dragging){
-  origin=goal??Math.round(tickAtView());nativeAim=s;dragging=true;pending=-1;goal=null;releaseMotion();
- }
- if(Math.abs(nativeAim-u)>.001)dir=Math.sign(u-nativeAim);
- nativeAim=clamp(u,stopAtTick(origin-1),stopAtTick(origin+1));
- if(!touching)scheduleFinish();
+ if(!touch&&!gesture)settle(nearest(scrollY/dist));
 },{passive:true});
-addEventListener('scrollend',()=>{if(dragging&&!touching)finishDrag()},{passive:true});
 
 function frame(time){
- const dt=clamp((time-frameTime)*.001,.001,.1);
- frameTime=time;
- if(auto)tickTravel(time);
- else if(dragging){
-  // A free drag always follows its real scroll offset, even on a large fling.
-  const d=nativeAim-s;
-  if(Math.abs(d)>.00005){
-   const limit=.085;
-   trackTo(s+(reduced?d:clamp(d*(1-Math.exp(-dt*39)),-limit,limit)));
-  }
- }
- const t=reduced?0:time*.001;
- const k=1-Math.exp(-dt*5.4);
+ const dt=clamp((time-frameTime)*.001,.001,.05);
+ frameTime=time;integrate(dt);
+ const t=reduced?0:time*.001,k=1-Math.exp(-dt*5.4);
  mx=mix(mx,reduced?0:tx,k);my=mix(my,reduced?0:ty,k);
  cx=mix(cx,mx,k*.65);cy=mix(cy,my,k*.65);
- const lo=section[left],hi=section[right];
- if(lo===0&&progress<.78){
-  if(!reduced)heroTime+=Math.min(dt,.05);
-  startFrame(heroTime,progress);
- }
- if(lo===2||hi===2)arch.style.transform='translate(-50%,-50%) translate('+mx*2+'%,'+(my*4+Math.sin(t)*1.1)+'%) rotate('+(my*3-2)+'deg)';
- if(lo===3||hi===3)implantFrame(t);
+ if(!reduced)heroTime+=dt;
+ if(world<1)startFrame(heroTime,world);
+ if(world<5)chain.draw(heroTime,world,cx,cy);
+ if(Math.abs(world-2)<1)arch.style.transform='translate(-50%,-50%) translate('+mx*2+'%,'+(my*4+Math.sin(t)*1.1)+'%) rotate('+(my*3-2)+'deg)';
+ if(Math.abs(world-3)<1)implantFrame(t);
  if(current===4&&(demoStarted!==null||doneAt!==null||audible||time-lastMotion<350))careFrame(t);
- requestAnimationFrame(frame)
+ requestAnimationFrame(frame);
 }
 const requested=scenes.findIndex(el=>'#'+el.id===location.hash);
 const initial=requested>=0?(requested>3?requested+1:requested):nearest(scrollY/dist);
-rest(initial);syncScroll(track[initial]);
-dentalIntro.start();
+paint(initial);syncScroll(s);
+// Draw the first overlap once under the loader. Restore before it opens,
+// including when the visitor uses the wheel to skip the loader.
+dentalIntro.start(initial===0&&!reduced?()=>{
+ paint(.58);
+ return ()=>paint(0);
+}:null);
 requestAnimationFrame(frame);

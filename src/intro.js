@@ -14,6 +14,7 @@ const dentalIntro=(()=>{
  const images=[...new Map(Array.from(document.images,im=>[im.currentSrc||im.src,im])).values()];
  const total=images.length+3;
  let done=0,last=-1,display=0,previous=performance.now(),closed=false,appReady=false;
+ let prime=null,restore=null;
  let ready=false,failed=false,loop=0;
  for(const el of panels)el.inert=true;
  if(preview)pane.classList.add('preview');
@@ -25,6 +26,7 @@ const dentalIntro=(()=>{
  function leave(){
   if(closed)return;
   closed=true;
+  if(restore){restore();restore=null;pane.style.removeProperty("opacity")}
   clearTimeout(limit);cancelAnimationFrame(loop);release();
   pane.classList.remove('preview');pane.classList.add('leaving');
   pane.setAttribute('aria-hidden','true');pane.inert=true;
@@ -39,6 +41,17 @@ const dentalIntro=(()=>{
   if(preview){
    wait.hidden=true;go.hidden=false;
    go.onclick=()=>{leave();document.querySelector('.logo').focus({preventScroll:true})};
+  }else if(prime){
+   // Keep the compositor from discarding the covered layers during warm-up.
+   pane.style.opacity='.995';
+   restore=prime();
+   let frames=0;
+   const finish=()=>{
+    if(closed)return;
+    if(++frames<6)requestAnimationFrame(finish);
+    else leave();
+   };
+   requestAnimationFrame(finish);
   }else requestAnimationFrame(leave);
  }
  const limit=setTimeout(()=>{
@@ -75,7 +88,8 @@ const dentalIntro=(()=>{
  }
  (document.fonts?.ready||Promise.resolve()).then(complete,complete);
  loop=requestAnimationFrame(draw);
- function start(){
+ function start(prepareTransition){
+  prime=prepareTransition;
   appReady=true;complete();
   let count=0;
   function frame(){

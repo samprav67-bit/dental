@@ -12,6 +12,31 @@ function dentalStrands(w,h,phone){
   [[-.11,.93],[.08,.84],[.20,.479],[.37,.544],[.58,.624],[.622,.32],[.787,.355],[.89,.377],[.928,.285],[1.21,.153]],
   [[.32,1.28],[.18,1.04],[.34,.859],[.539,.724],[.724,.601],[.88,.593],[.96,.745],[1.073,.947],[1.17,.785],[1.32,.575]]
  ];
+ // The centre strand continues across all scenes. The other two arc out
+ // of the viewport near the opening title. Sample each as a single curve.
+ if(phone){
+  paths[0].push([1.41,.297],[1.35,-.10],[1.55,-.31]);
+  paths[2].push([1.49,.79],[1.54,1.19],[1.70,1.40]);
+  paths[1].push(
+   [1.42,.38],[1.68,.48],[1.95,.645],
+   [2.25,.83],[2.58,.51],[2.93,.715],
+   [3.25,.90],[3.57,.90],[3.95,.70],
+   [4.24,.55],[4.54,.73],[4.79,.51],
+   [5.04,.29],[4.91,-.03],[5.11,-.30]
+  );
+ }else{
+  paths[2].splice(-3,3,[1.05,.91],[1.08,1.24],[1.28,1.46]);
+  paths[1].splice(-3,3,
+   [.90,.38],[.99,.43],[1.18,.47],
+   [1.41,.518],[1.67,.49],[1.88,.72],
+   [2.08,.90],[2.27,.89],[2.46,.70],
+   [2.67,.49],[2.83,.22],[3.03,.17],
+   [3.32,.10],[3.46,.20],[3.66,.55],
+   [3.86,.90],[4.14,.90],[4.38,.815],
+   [4.66,.716],[4.77,.39],[4.94,.23],
+   [5.11,.07],[5.13,-.15],[5.39,-.22]
+  );
+ }
  const base=Math.max(26,Math.min(w*.044,h*.08))*(phone?1.17:.94);
  return paths.map((line,layer)=>{
   const scale=base*[.62,1.04,1.3][layer], pitch=scale*.60;
@@ -84,15 +109,15 @@ function createDentalChain(host,mesh){
   // between neighbours is a fixed quarter turn to keep the two loops interlocked.
   const roll=.46+t*(2*Math.PI/16),cs=Math.cos(roll),sn=Math.sin(roll);
   const tilt=.012*Math.sin(t*.55)+.012*x,ct=Math.cos(tilt),st=Math.sin(tilt);
-  const zoom=1-q*.34,px=w*.5,py=h*.46;
+  const px=w*.5,py=h*.46,travel=w*(q-.045*Math.sin(q*Math.PI*2));
   const dx=w*(.036*x+.007*Math.sin(t*.54)),dy=h*(.032*y+.012*Math.cos(t*.72));
   let n=0;
   for(let i=0;i<3;i++){
-   const strand=strands[i],scale=strand.scale*zoom;
-   const ox=px+dx*(.69+i*.25)+q*w*[-.08,.02,.12][i];
-   const oy=py+dy*(i===0?.35:.83+i*.16)+q*h*[-.44,.035,.46][i];
+   const strand=strands[i],scale=strand.scale;
+   const ox=px+dx*(.69+i*.25);
+   const oy=py+dy*(i===0?.35:.83+i*.16);
    for(const p of strand.links){
-    const u=(p.x-px)*zoom,v=(p.y-py)*zoom;
+    const u=p.x-px-travel,v=p.y-py;
     const lx=ox+ct*u-st*v,ly=oy+st*u+ct*v;
     if(lx< -scale||lx>w+scale||ly< -scale||ly>h+scale)continue;
     instances[n++]=lx;instances[n++]=ly;
